@@ -1,68 +1,41 @@
 # Build Guide
 
-Two ways to build DocSite. Pick the one that fits your needs.
+Two ways to package DocSite for deployment or sharing. Both scripts run directly from the project root—no need to move them out of `build-ways/`.
 
-> **Note:** Move these scripts to the project root (next to `package.json` and `server.js`) before running them.
-
----
-
-## Method 1: `build-portable.js`, No Node.js needed on target PC
-
-Creates a fully portable folder that runs on any Windows machine without requiring Node.js to be installed. **Works offline.**
-
-### Setup
-
-1. Download the **portable** Node.js for Windows from [nodejs.org](https://nodejs.org/en/download) (choose the `.zip` version, not the installer).
-2. Extract it to the project root and rename the folder to `node-v24.20.0-win-x64` (or update `nodeFolderName` in the script to match your folder name).
-
-### Run
+Make sure you've installed dependencies and compiled the CSS first:
 
 ```bash
-node build-portable.js
+npm install
+npm run build:css
 ```
 
-### Result
+## 1. Bundle (`dist/`)
 
-A `DocsSite-Portable/` folder. Copy it anywhere, double-click `Start-Docs.bat`, and open `http://localhost:3000` in your browser.
-
-**Best for:** Sharing with non-technical users.
-
----
-
-## Method 2: `build.js` — Lightweight bundle
-
-Bundles the project with `esbuild`. Requires Node.js on the target machine.
-
-### Setup
+Bundles the server and all runtime dependencies into a single `dist/server.js` using `esbuild`, alongside the compiled `static/` assets. Requires Node.js on the target machine.
 
 ```bash
-npm install --save-dev esbuild
+npm run build
 ```
 
-### Run
-
-```bash
-node build.js
-```
-
-### Result
-
-A `dist/` folder. Run it with:
+Run the output:
 
 ```bash
 cd dist
 node server.js
 ```
 
-**Best for:** Developers and users who already have Node.js.
+## 2. Windows Portable (`DocsSite-Portable/`)
 
----
+Creates a self-contained Windows folder that bundles a portable Node.js runtime so the target machine doesn't need Node.js installed.
 
-## Quick Comparison
+1. Download the Windows `.zip` binary from [nodejs.org](https://nodejs.org/en/download) (not the `.msi` installer).
+2. Extract the `node-v*-win-x64` folder into the project root.
+3. Build the portable package:
 
-| Feature | Portable | Bundle |
-|---------|----------|--------|
-| Needs Node.js on target PC | No | Yes |
-| Needs internet during build | No | First time only |
-| Output size | Larger | Smaller |
-| Best for | End users | Developers |
+```bash
+npm run build:portable
+```
+
+Copy `DocsSite-Portable/` to any Windows machine, drop your `.md` or `.ipynb` files into its `docs/` folder, and double-click `Start-Docs.bat`.
+
+> If you renamed the extracted Node folder, pass its name explicitly: `node build-ways/build-portable.js my-node-folder`

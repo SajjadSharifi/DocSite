@@ -9,7 +9,9 @@
     "start": "node server.js",
     "dev": "node --watch server.js",
     "build:css": "sass static/Scss/style.scss static/css/style.css --style=compressed --no-source-map",
-    "watch:css": "sass static/Scss/style.scss static/css/style.css --watch --no-source-map"
+    "watch:css": "sass static/Scss/style.scss static/css/style.css --watch --no-source-map",
+    "build": "npm run build:css && node build-ways/build.js",
+    "build:portable": "npm run build:css && node build-ways/build-portable.js"
   },
   "dependencies": {
     "express": "^4.21.2",
