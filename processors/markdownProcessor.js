@@ -1,45 +1,43 @@
 const fsPromises = require('fs').promises;
 const path = require('path');
-const marked = require('marked');
+const { Marked, Renderer } = require('marked');
 const hljs = require('highlight.js');
 
+const SUPPORTED_EXTENSIONS = new Set(['.md', '.markdown']);
+
+const stripHtml = (html) => String(html || '').replace(/<[^>]*>/g, '');
+
+const createSlug = (text) =>
+    stripHtml(text)
+        .toLowerCase()
+        .trim()
+        .replace(/[^\w\u0600-\u06FF]+/g, '-')
+        .replace(/^-+|-+$/g, '');
+
+const highlightCode = (code, language) => {
+    const validLang = language && hljs.getLanguage(language) ? language : null;
+    const html = validLang
+        ? hljs.highlight(code, { language: validLang }).value
+        : hljs.highlightAuto(code).value;
+
+    return { validLang: validLang || '', html };
+};
+
 class MarkdownProcessor {
-    constructor() {
-        this.configureMarked();
-    }
-
-    configureMarked() {
-        marked.setOptions({
-            highlight: function (code, lang) {
-                if (lang && hljs.getLanguage(lang)) {
-                    return hljs.highlight(lang, code).value;
-                }
-                return hljs.highlightAuto(code).value;
-            },
-            breaks: true,
-            gfm: true
-        });
-    }
-
-    // بررسی آیا فایل markdown است
     isMarkdownFile(filePath) {
-        const ext = path.extname(filePath).toLowerCase();
-        return ext === '.md' || ext === '.markdown';
+        return SUPPORTED_EXTENSIONS.has(path.extname(filePath).toLowerCase());
     }
 
-    // خواندن و تبدیل فایل markdown به HTML
     async processFile(filePath) {
         try {
-            // خواندن محتوای فایل
             const markdownContent = await fsPromises.readFile(filePath, 'utf-8');
-
-            // تبدیل markdown به HTML با رندر سفارشی
-            const htmlContent = await this.renderWithLineIds(markdownContent);
+            const htmlContent = this.renderWithLineIds(markdownContent);
+            const title = this.extractTitle({ filePath, content: markdownContent });
 
             return {
                 success: true,
                 html: htmlContent,
-                title: await this.getTitle(filePath, markdownContent),
+                title,
                 rawContent: markdownContent
             };
         } catch (error) {
@@ -54,108 +52,68 @@ class MarkdownProcessor {
         }
     }
 
-    // رندر markdown با اضافه کردن ID به هر خط
-    async renderWithLineIds(markdownContent) {
-        // استفاده از renderer سفارشی
-        const renderer = new marked.Renderer();
-
-        // ذخیره شماره خط اصلی
+    renderWithLineIds(markdownContent) {
         let currentLine = 0;
-        const lineMap = new Map(); // نگاشت خط HTML به خط markdown
+        const defaultRenderer = new Renderer();
+        const renderer = new Renderer();
 
-        // پاراگراف
-        const originalParagraph = renderer.paragraph.bind(renderer);
-        renderer.paragraph = (text) => {
-            currentLine++;
-            const lineId = `line-${currentLine}`;
-            lineMap.set(currentLine, currentLine);
-            return `<p id="${lineId}" class="line-anchor-target">${text}</p>`;
+        const nextLineId = () => `line-${++currentLine}`;
+
+        renderer.paragraph = function (textOrToken) {
+            const text = typeof textOrToken === 'object' && textOrToken !== null
+                ? this.parser.parseInline(textOrToken.tokens)
+                : textOrToken;
+            return `<p id="${nextLineId()}" class="line-anchor-target">${text}</p>\n`;
         };
 
-        // heading
-        const originalHeading = renderer.heading.bind(renderer);
-        renderer.heading = (text, level) => {
-            currentLine++;
-            const lineId = `line-${currentLine}`;
-            const slug = text.toLowerCase().replace(/[^\w\u0600-\u06FF]+/g, '-');
-            return `<h${level} id="${lineId}" class="line-anchor-target" data-slug="${slug}">${text}</h${level}>`;
+        renderer.heading = function (textOrToken, level) {
+            const isToken = typeof textOrToken === 'object' && textOrToken !== null;
+            const text = isToken ? this.parser.parseInline(textOrToken.tokens) : textOrToken;
+            const depth = isToken ? textOrToken.depth : level;
+            const slug = createSlug(text);
+            return `<h${depth} id="${nextLineId()}" class="line-anchor-target" data-slug="${slug}">${text}</h${depth}>\n`;
         };
 
-        // list item
-        const originalListitem = renderer.listitem.bind(renderer);
-        renderer.listitem = (text) => {
-            currentLine++;
-            const lineId = `line-${currentLine}`;
-            return `<li id="${lineId}" class="line-anchor-target">${text}</li>`;
+        renderer.listitem = function (itemOrText) {
+            const lineId = nextLineId();
+            if (typeof itemOrText === 'object' && itemOrText !== null) {
+                const checkbox = itemOrText.task
+                    ? `<input type="checkbox" disabled ${itemOrText.checked ? 'checked' : ''}> `
+                    : '';
+                const body = this.parser.parse(itemOrText.tokens);
+                return `<li id="${lineId}" class="line-anchor-target">${checkbox}${body}</li>\n`;
+            }
+            return `<li id="${lineId}" class="line-anchor-target">${itemOrText}</li>\n`;
         };
 
-        // code block
-        const originalCode = renderer.code.bind(renderer);
-        renderer.code = (code, language) => {
-            currentLine++;
-            const lineId = `line-${currentLine}`;
-            return `<pre id="${lineId}" class="line-anchor-target"><code class="language-${language || ''}">${code}</code></pre>`;
+        renderer.code = function (codeOrToken, language) {
+            const isToken = typeof codeOrToken === 'object' && codeOrToken !== null;
+            const rawCode = isToken ? codeOrToken.text : codeOrToken;
+            const lang = isToken ? codeOrToken.lang : language;
+            const { validLang, html } = highlightCode(rawCode, lang);
+            return `<pre id="${nextLineId()}" class="line-anchor-target" data-language="${validLang}"><code class="hljs language-${validLang}">${html}</code></pre>\n`;
         };
 
-        // blockquote
-        const originalBlockquote = renderer.blockquote.bind(renderer);
-        renderer.blockquote = (quote) => {
-            currentLine++;
-            const lineId = `line-${currentLine}`;
-            return `<blockquote id="${lineId}" class="line-anchor-target">${quote}</blockquote>`;
+        renderer.blockquote = function (quoteOrToken) {
+            const body = typeof quoteOrToken === 'object' && quoteOrToken !== null
+                ? this.parser.parse(quoteOrToken.tokens)
+                : quoteOrToken;
+            return `<blockquote id="${nextLineId()}" class="line-anchor-target">${body}</blockquote>\n`;
         };
 
-        // table
-        const originalTable = renderer.table.bind(renderer);
-        renderer.table = (header, body) => {
-            currentLine++;
-            const lineId = `line-${currentLine}`;
-            return `<table id="${lineId}" class="line-anchor-target">${header}${body}</table>`;
+        renderer.table = function (...args) {
+            const tableHtml = defaultRenderer.table.apply(this, args);
+            return `<div id="${nextLineId()}" class="table-wrapper line-anchor-target">${tableHtml}</div>\n`;
         };
 
-        marked.setOptions({ renderer });
-
-        const html = marked.parse(markdownContent);
-
-        // بازگرداندن renderer پیش‌فرض
-        marked.setOptions({ renderer: new marked.Renderer() });
-
-        return html;
+        const markedInstance = new Marked({ gfm: true, breaks: true, renderer });
+        return markedInstance.parse(markdownContent);
     }
 
-    // استخراج عنوان از فایل markdown
-    async getTitle(filePath, content = null) {
-        try {
-            if (!content) {
-                content = await fsPromises.readFile(filePath, 'utf-8');
-            }
-
-            const firstLine = content.split('\n')[0];
-            if (firstLine.startsWith('# ')) {
-                return firstLine.substring(2).trim();
-            }
-
-            return path.basename(filePath, path.extname(filePath));
-        } catch (error) {
-            console.error(`Error getting title from: ${filePath}`, error);
-            return path.basename(filePath, path.extname(filePath));
-        }
-    }
-
-    // اعتبارسنجی فایل markdown
-    async validateFile(filePath) {
-        try {
-            await fsPromises.access(filePath);
-            return {
-                exists: true,
-                isMarkdown: this.isMarkdownFile(filePath)
-            };
-        } catch (error) {
-            return {
-                exists: false,
-                isMarkdown: false
-            };
-        }
+    extractTitle({ filePath, content }) {
+        const headingMatch = content.match(/^#\s+(.+)$/m);
+        if (headingMatch) return headingMatch[1].trim();
+        return path.basename(filePath, path.extname(filePath));
     }
 }
 

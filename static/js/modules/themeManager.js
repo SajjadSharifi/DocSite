@@ -6,40 +6,40 @@ class ThemeManager {
 
     init() {
         this.loadTheme();
-        this.setupEventListeners();
+
+        const toggle = document.querySelector('.theme-toggle');
+        if (toggle) toggle.addEventListener('click', () => this.toggleTheme());
+    }
+
+    applyTheme(theme) {
+        const isDark = theme === 'dark';
+
+        if (isDark) {
+            document.body.setAttribute('data-theme', 'dark');
+        } else {
+            document.body.removeAttribute('data-theme');
+        }
+
+        if (this.themeIcon) {
+            this.themeIcon.setAttribute('href', isDark ? '#icon-sun' : '#icon-moon');
+        }
     }
 
     toggleTheme() {
-        const body = document.body;
-        const currentTheme = body.getAttribute('data-theme');
-
-        if (currentTheme === 'dark') {
-            body.removeAttribute('data-theme');
-            this.themeIcon.setAttribute('href', '#icon-moon');
-            localStorage.setItem('theme', 'light');
-        } else {
-            body.setAttribute('data-theme', 'dark');
-            this.themeIcon.setAttribute('href', '#icon-sun');
-            localStorage.setItem('theme', 'dark');
-        }
+        const isCurrentlyDark = document.body.getAttribute('data-theme') === 'dark';
+        const nextTheme = isCurrentlyDark ? 'light' : 'dark';
+        this.applyTheme(nextTheme);
+        localStorage.setItem('theme', nextTheme);
     }
 
     loadTheme() {
-        const savedTheme = localStorage.getItem('theme');
-
-        if (savedTheme === 'dark') {
-            document.body.setAttribute('data-theme', 'dark');
-            if (this.themeIcon) {
-                this.themeIcon.setAttribute('href', '#icon-sun');
-            }
+        const saved = localStorage.getItem('theme');
+        if (saved === 'dark' || saved === 'light') {
+            return this.applyTheme(saved);
         }
-    }
 
-    setupEventListeners() {
-        const themeToggle = document.querySelector('.theme-toggle');
-        if (themeToggle) {
-            themeToggle.addEventListener('click', () => this.toggleTheme());
-        }
+        const prefersDark = window.matchMedia?.('(prefers-color-scheme: dark)').matches;
+        this.applyTheme(prefersDark ? 'dark' : 'light');
     }
 }
 

@@ -1,44 +1,39 @@
 const fsPromises = require('fs').promises;
 const path = require('path');
-const marked = require('marked');
+const { Marked } = require('marked');
 const hljs = require('highlight.js');
 
+const markedInstance = new Marked({ gfm: true, breaks: true });
+
+const escapeHtml = (text) =>
+    String(text ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+
+const joinLines = (value) => {
+    if (typeof value === 'string') return value;
+    if (Array.isArray(value)) return value.join('');
+    if (value && value.source !== undefined) return joinLines(value.source);
+    if (value && value.text !== undefined) return joinLines(value.text);
+    return '';
+};
+
 class JupyterProcessor {
-    constructor() {
-        this.supportedExtensions = ['.ipynb'];
-
-        // تنظیمات marked برای markdown cells
-        marked.setOptions({
-            highlight: function (code, lang) {
-                if (lang && hljs.getLanguage(lang)) {
-                    return hljs.highlight(lang, code).value;
-                }
-                return hljs.highlightAuto(code).value;
-            },
-            breaks: true,
-            gfm: true
-        });
-    }
-
-    // بررسی آیا فایل Jupyter است
     isJupyterFile(filePath) {
-        const ext = path.extname(filePath).toLowerCase();
-        return this.supportedExtensions.includes(ext);
+        return path.extname(filePath).toLowerCase() === '.ipynb';
     }
 
-    // خواندن و پردازش فایل Jupyter Notebook
     async processFile(filePath) {
         try {
-            // خواندن فایل JSON
             const notebookContent = await fsPromises.readFile(filePath, 'utf-8');
             const notebook = JSON.parse(notebookContent);
 
-            // تبدیل به HTML
-            const htmlContent = this.convertToHtml(notebook);
-
             return {
                 success: true,
-                html: htmlContent,
+                html: this.convertToHtml(notebook),
                 title: this.getTitle(notebook, filePath),
                 rawContent: notebookContent,
                 notebookData: notebook
@@ -56,48 +51,26 @@ class JupyterProcessor {
         }
     }
 
-    // تبدیل Notebook به HTML
     convertToHtml(notebook) {
-        let html = '<div class="jupyter-notebook">';
+        const titleHtml = notebook.metadata?.title
+            ? `<div class="notebook-title">${escapeHtml(notebook.metadata.title)}</div>`
+            : '';
 
-        // اضافه کردن متادیتا
-        if (notebook.metadata && notebook.metadata.title) {
-            html += `<div class="notebook-title">${this.escapeHtml(notebook.metadata.title)}</div>`;
-        }
+        const cells = Array.isArray(notebook.cells) ? notebook.cells : [];
+        const cellsHtml = cells.map((cell, index) => this.processCell(cell, index)).join('');
 
-        // پردازش سلول‌ها
-        if (notebook.cells && Array.isArray(notebook.cells)) {
-            for (let i = 0; i < notebook.cells.length; i++) {
-                const cell = notebook.cells[i];
-                html += this.processCell(cell, i);
-            }
-        }
-
-        html += '</div>';
-        return html;
+        return `<div class="jupyter-notebook">${titleHtml}${cellsHtml}</div>`;
     }
 
-    // پردازش هر سلول
     processCell(cell, index) {
-        const cellType = cell.cell_type;
-
-        switch (cellType) {
-            case 'markdown':
-                return this.processMarkdownCell(cell, index);
-            case 'code':
-                return this.processCodeCell(cell, index);
-            case 'raw':
-                return this.processRawCell(cell, index);
-            default:
-                return '';
-        }
+        if (cell.cell_type === 'markdown') return this.processMarkdownCell(cell, index);
+        if (cell.cell_type === 'code') return this.processCodeCell(cell, index);
+        if (cell.cell_type === 'raw') return this.processRawCell(cell, index);
+        return '';
     }
 
-    // پردازش سلول Markdown
     processMarkdownCell(cell, index) {
-        const source = this.getSource(cell);
-        const html = marked.parse(source);
-
+        const html = markedInstance.parse(joinLines(cell.source));
         return `
             <div class="cell markdown-cell" id="cell-${index}">
                 <div class="cell-content line-anchor-target" id="line-${index + 1}">
@@ -106,260 +79,104 @@ class JupyterProcessor {
             </div>`;
     }
 
-    // پردازش سلول کد
     processCodeCell(cell, index) {
-        const source = this.getSource(cell);
-        const executionCount = cell.execution_count || '';
-        const outputs = cell.outputs || [];
+        const source = joinLines(cell.source);
+        const language = this.detectLanguage(cell, source);
+        const validLang = hljs.getLanguage(language) ? language : null;
+        const highlighted = validLang
+            ? hljs.highlight(source, { language: validLang }).value
+            : escapeHtml(source);
 
-        let outputsHtml = '';
-
-        if (outputs.length > 0) {
-            outputsHtml = '<div class="cell-outputs">';
-
-            for (const output of outputs) {
-                outputsHtml += this.processOutput(output);
-            }
-
-            outputsHtml += '</div>';
-        }
-
-        // تشخیص زبان برنامه‌نویسی
-        const language = this.detectLanguage(cell);
+        const outputs = Array.isArray(cell.outputs) ? cell.outputs : [];
+        const outputsHtml = outputs.length > 0
+            ? `<div class="cell-outputs">${outputs.map((o) => this.processOutput(o)).join('')}</div>`
+            : '';
 
         return `
             <div class="cell code-cell" id="cell-${index}">
                 <div class="cell-input line-anchor-target" id="line-${index + 1}">
-                    <pre><code class="language-${language}">${this.escapeHtml(source)}</code></pre>
+                    <pre data-language="${validLang || ''}"><code class="hljs language-${validLang || ''}">${highlighted}</code></pre>
                 </div>
                 ${outputsHtml}
             </div>`;
     }
 
-    // پردازش سلول Raw
     processRawCell(cell, index) {
-        const source = this.getSource(cell);
         return `
             <div class="cell raw-cell" id="cell-${index}">
                 <div class="line-anchor-target" id="line-${index + 1}">
-                    <pre>${this.escapeHtml(source)}</pre>
+                    <pre>${escapeHtml(joinLines(cell.source))}</pre>
                 </div>
             </div>`;
     }
 
-    // پردازش خروجی‌های سلول
     processOutput(output) {
-        const outputType = output.output_type;
-
-        switch (outputType) {
-            case 'stream':
-                return this.processStreamOutput(output);
-            case 'display_data':
-                return this.processDisplayData(output);
-            case 'execute_result':
-                return this.processExecuteResult(output);
-            case 'error':
-                return this.processErrorOutput(output);
-            default:
-                return '';
-        }
+        if (output.output_type === 'stream') return this.processStreamOutput(output);
+        if (output.output_type === 'display_data') return this.processRichData(output, 'display-output');
+        if (output.output_type === 'execute_result') return this.processRichData(output, 'execute-result');
+        if (output.output_type === 'error') return this.processErrorOutput(output);
+        return '';
     }
 
-    // پردازش خروجی متنی
     processStreamOutput(output) {
-        const text = this.getSource(output);
-
-        return `
-            <div class="output stream-output">
-                <pre>${this.escapeHtml(text)}</pre>
-            </div>`;
+        return `<div class="output stream-output"><pre>${escapeHtml(joinLines(output.text))}</pre></div>`;
     }
 
-    // پردازش خروجی نمایشی
-    processDisplayData(output) {
+    processRichData(output, className) {
         const data = output.data || {};
-        let html = '<div class="output display-output">';
+        const parts = [];
 
-        // متن ساده
-        if (data['text/plain']) {
-            const text = this.getSource(data['text/plain']);
-            html += `<pre>${this.escapeHtml(text)}</pre>`;
-        }
-
-        // HTML
-        if (data['text/html']) {
-            const htmlContent = this.getSource(data['text/html']);
-            html += `<div class="output-html">${htmlContent}</div>`;
-        }
-
-        // تصویر PNG
         if (data['image/png']) {
-            const imageData = this.getSource(data['image/png']);
-            html += `<img src="data:image/png;base64,${imageData}" alt="Output Image" class="output-image">`;
+            parts.push(`<img src="data:image/png;base64,${joinLines(data['image/png']).trim()}" alt="Output Image" class="output-image">`);
+        } else if (data['image/jpeg']) {
+            parts.push(`<img src="data:image/jpeg;base64,${joinLines(data['image/jpeg']).trim()}" alt="Output Image" class="output-image">`);
+        } else if (data['image/svg+xml']) {
+            parts.push(`<div class="output-svg">${joinLines(data['image/svg+xml'])}</div>`);
+        } else if (data['text/html']) {
+            parts.push(`<div class="output-html">${joinLines(data['text/html'])}</div>`);
+        } else if (data['text/markdown']) {
+            parts.push(`<div class="output-markdown">${markedInstance.parse(joinLines(data['text/markdown']))}</div>`);
+        } else if (data['text/latex']) {
+            parts.push(`<div class="output-latex">${escapeHtml(joinLines(data['text/latex']))}</div>`);
+        } else if (data['text/plain']) {
+            parts.push(`<pre>${escapeHtml(joinLines(data['text/plain']))}</pre>`);
         }
 
-        // تصویر JPEG
-        if (data['image/jpeg']) {
-            const imageData = this.getSource(data['image/jpeg']);
-            html += `<img src="data:image/jpeg;base64,${imageData}" alt="Output Image" class="output-image">`;
-        }
-
-        // SVG
-        if (data['image/svg+xml']) {
-            const svgContent = this.getSource(data['image/svg+xml']);
-            html += `<div class="output-svg">${svgContent}</div>`;
-        }
-
-        // LaTeX
-        if (data['text/latex']) {
-            const latexContent = this.getSource(data['text/latex']);
-            html += `<div class="output-latex">$${this.escapeHtml(latexContent)}$</div>`;
-        }
-
-        // Markdown
-        if (data['text/markdown']) {
-            const markdownContent = this.getSource(data['text/markdown']);
-            html += `<div class="output-markdown">${marked.parse(markdownContent)}</div>`;
-        }
-
-        html += '</div>';
-        return html;
+        return `<div class="output ${className}">${parts.join('')}</div>`;
     }
 
-    // پردازش execute_result
-    processExecuteResult(output) {
-        let html = '<div class="output execute-result">';
-
-        const data = output.data || {};
-
-        // متن ساده
-        if (data['text/plain']) {
-            const text = this.getSource(data['text/plain']);
-            html += `<pre>${this.escapeHtml(text)}</pre>`;
-        }
-
-        // HTML
-        if (data['text/html']) {
-            const htmlContent = this.getSource(data['text/html']);
-            html += `<div class="output-html">${htmlContent}</div>`;
-        }
-
-        // تصویر
-        if (data['image/png']) {
-            const imageData = this.getSource(data['image/png']);
-            html += `<img src="data:image/png;base64,${imageData}" alt="Output Image" class="output-image">`;
-        }
-
-        html += '</div>';
-        return html;
-    }
-
-    // پردازش خطاها
     processErrorOutput(output) {
-        const ename = output.ename || 'Error';
-        const evalue = output.evalue || '';
-        const traceback = this.getSource(output.traceback);
+        const ename = escapeHtml(output.ename || 'Error');
+        const evalue = escapeHtml(output.evalue || '');
+        const traceback = escapeHtml(joinLines(output.traceback));
 
         return `
             <div class="output error-output">
-                <div class="error-header">
-                    <span class="error-name">${this.escapeHtml(ename)}</span>: ${this.escapeHtml(evalue)}
-                </div>
-                <pre class="error-traceback">${this.escapeHtml(traceback)}</pre>
+                <div class="error-header"><span class="error-name">${ename}</span>: ${evalue}</div>
+                <pre class="error-traceback">${traceback}</pre>
             </div>`;
     }
 
-    // دریافت عنوان Notebook
     getTitle(notebook, filePath) {
-        // اول از متادیتا
-        if (notebook.metadata && notebook.metadata.title) {
-            return notebook.metadata.title;
+        if (notebook.metadata?.title) return notebook.metadata.title;
+
+        const firstMdCell = (notebook.cells || []).find((c) => c.cell_type === 'markdown');
+        if (firstMdCell) {
+            const match = joinLines(firstMdCell.source).match(/^#\s+(.+)$/m);
+            if (match) return match[1].trim();
         }
 
-        // بعد از اولین سلول markdown
-        if (notebook.cells) {
-            const firstMarkdownCell = notebook.cells.find(cell => cell.cell_type === 'markdown');
-            if (firstMarkdownCell) {
-                const source = this.getSource(firstMarkdownCell);
-                const firstLine = source.split('\n')[0];
-                if (firstLine.startsWith('# ')) {
-                    return firstLine.substring(2).trim();
-                }
-            }
-        }
-
-        // در نهایت از نام فایل
         return path.basename(filePath, '.ipynb');
     }
 
-    // دریافت source از سلول یا خروجی
-    getSource(obj) {
-        if (!obj || obj.source === undefined) {
-            return '';
-        }
+    detectLanguage(cell, source) {
+        if (cell.metadata?.language) return cell.metadata.language;
 
-        if (Array.isArray(obj.source)) {
-            return obj.source.join('');
-        }
-
-        if (Array.isArray(obj)) {
-            return obj.join('');
-        }
-
-        return String(obj.source || '');
-    }
-
-    // تشخیص زبان برنامه‌نویسی
-    detectLanguage(cell) {
-        if (cell.metadata && cell.metadata.language) {
-            return cell.metadata.language;
-        }
-
-        // تشخیص بر اساس کدنویسی
-        const source = this.getSource(cell).toLowerCase();
-
-        if (source.includes('def ') || source.includes('import ') || source.includes('print(')) {
-            return 'python';
-        }
-
-        if (source.includes('function ') || source.includes('console.log') || source.includes('const ')) {
-            return 'javascript';
-        }
-
-        if (source.includes('ggplot') || source.includes('library(')) {
-            return 'r';
-        }
-
-        return 'python'; // پیش‌فرض
-    }
-
-    // اعتبارسنجی فایل
-    async validateFile(filePath) {
-        try {
-            await fsPromises.access(filePath);
-            return {
-                exists: true,
-                isJupyter: this.isJupyterFile(filePath)
-            };
-        } catch (error) {
-            return {
-                exists: false,
-                isJupyter: false
-            };
-        }
-    }
-
-    // escape کردن HTML
-    escapeHtml(text) {
-        if (!text) return '';
-        return text
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;')
-            .replace(/'/g, '&#039;');
+        const lower = source.toLowerCase();
+        if (lower.includes('function ') || lower.includes('console.log') || lower.includes('const ')) return 'javascript';
+        if (lower.includes('ggplot') || lower.includes('library(')) return 'r';
+        return 'python';
     }
 }
 
-// خروجی singleton
 module.exports = new JupyterProcessor();

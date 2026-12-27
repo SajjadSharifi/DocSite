@@ -1,9 +1,5 @@
 class App {
     constructor() {
-        this.initManagers();
-    }
-
-    initManagers() {
         if (document.readyState === 'loading') {
             document.addEventListener('DOMContentLoaded', () => this.initialize());
         } else {
@@ -11,46 +7,42 @@ class App {
         }
     }
 
+    safeInit(name, factory) {
+        try {
+            return factory();
+        } catch (error) {
+            console.error(`Failed to initialize ${name}:`, error);
+            return null;
+        }
+    }
+
     initialize() {
-        this.themeManager = new ThemeManager();
-        this.mobileManager = new MobileManager();
-        this.searchManager = new SearchManager();
-
-        // Delay TOC creation to let MathJax finish rendering
-        setTimeout(() => {
-            this.tocManager = new TocManager();
-        }, 500);
-
-        this.codeCopyManager = new CodeCopyManager();
-        this.mathManager = new MathManager();
-        this.directionManager = new DirectionManager();
-        this.uiManager = new UiManager();
+        this.themeManager = this.safeInit('ThemeManager', () => new ThemeManager());
+        this.mobileManager = this.safeInit('MobileManager', () => new MobileManager());
+        this.searchManager = this.safeInit('SearchManager', () => new SearchManager());
+        this.directionManager = this.safeInit('DirectionManager', () => new DirectionManager());
+        this.tocManager = this.safeInit('TocManager', () => new TocManager());
+        this.codeCopyManager = this.safeInit('CodeCopyManager', () => new CodeCopyManager());
+        this.mathManager = this.safeInit('MathManager', () => new MathManager());
+        this.pdfExportManager = this.safeInit('PdfExportManager', () => new PdfExportManager());
+        this.uiManager = this.safeInit('UiManager', () => new UiManager());
 
         this.handleInitialHash();
     }
 
     handleInitialHash() {
-        if (window.location.hash) {
-            const targetId = window.location.hash.substring(1);
+        if (!window.location.hash) return;
 
-            setTimeout(() => {
-                const targetElement = document.getElementById(targetId);
+        const targetId = decodeURIComponent(window.location.hash.substring(1));
+        setTimeout(() => {
+            const target = document.getElementById(targetId);
+            if (!target) return;
 
-                if (targetElement) {
-                    window.scrollTo({
-                        top: targetElement.offsetTop - 100,
-                        behavior: 'auto'
-                    });
-
-                    targetElement.classList.add('highlight-target');
-
-                    setTimeout(() => {
-                        targetElement.classList.remove('highlight-target');
-                    }, 3000);
-                }
-            }, 1000);
-        }
+            target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            target.classList.add('highlight-target');
+            setTimeout(() => target.classList.remove('highlight-target'), 2500);
+        }, 250);
     }
 }
 
-const app = new App();
+window.app = new App();

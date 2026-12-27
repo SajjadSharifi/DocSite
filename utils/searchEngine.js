@@ -1,42 +1,38 @@
 const fsPromises = require('fs').promises;
 const path = require('path');
 
+const IGNORED_FOLDERS = new Set(['images', 'assets', 'img', 'static', 'node_modules', '.git']);
+const DOC_EXTENSIONS = ['.md', '.markdown', '.ipynb'];
+
 class SearchEngine {
     constructor() {
         this.index = [];
         this.lastBuildTime = 0;
-        this.cacheTimeout = 30000; // 30 ثانیه
+        this.cacheTimeout = 30000;
     }
 
-    // ساخت ایندکس جستجو
     async buildIndex(docsPath) {
-        const currentTime = Date.now();
-
-        // اگر ایندکس تازه است، از همان استفاده کن
-        if (this.index.length > 0 && (currentTime - this.lastBuildTime) < this.cacheTimeout) {
+        const now = Date.now();
+        if (this.index.length > 0 && now - this.lastBuildTime < this.cacheTimeout) {
             return this.index;
         }
 
-        console.log('Building search index...');
-        this.index = [];
+        const freshIndex = [];
 
         try {
             const files = await this.getAllFiles(docsPath);
 
             for (const file of files) {
                 const content = await fsPromises.readFile(file.fullPath, 'utf-8');
-
                 if (file.extension === '.ipynb') {
-                    // پردازش Jupyter Notebook
-                    await this.indexJupyterNotebook(file, content);
+                    this.indexJupyterNotebook(file, content, freshIndex);
                 } else {
-                    // پردازش Markdown
-                    await this.indexMarkdownFile(file, content);
+                    this.indexMarkdownFile(file, content, freshIndex);
                 }
             }
 
-            this.lastBuildTime = currentTime;
-            console.log(`Search index built with ${this.index.length} entries`);
+            this.index = freshIndex;
+            this.lastBuildTime = now;
         } catch (error) {
             console.error('Error building search index:', error);
         }
@@ -44,7 +40,6 @@ class SearchEngine {
         return this.index;
     }
 
-    // دریافت همه فایل‌های مستندات
     async getAllFiles(dirPath, basePath = '') {
         const files = [];
 
@@ -53,10 +48,11 @@ class SearchEngine {
 
             for (const item of items) {
                 const fullPath = path.join(dirPath, item);
-                const relativePath = path.join(basePath, item);
+                const relativePath = basePath ? `${basePath}/${item}` : item;
                 const stat = await fsPromises.stat(fullPath);
 
                 if (stat.isDirectory()) {
+                    if (IGNORED_FOLDERS.has(item.toLowerCase())) continue;
                     const subFiles = await this.getAllFiles(fullPath, relativePath);
                     files.push(...subFiles);
                 } else if (this.isDocumentationFile(item)) {
@@ -76,159 +72,111 @@ class SearchEngine {
     }
 
     isDocumentationFile(filename) {
-        const docExtensions = ['.md', '.markdown', '.ipynb'];
-        return docExtensions.some(ext => filename.toLowerCase().endsWith(ext));
+        const lower = filename.toLowerCase();
+        return DOC_EXTENSIONS.some((ext) => lower.endsWith(ext));
     }
 
-    // ایندکس فایل Markdown
-    async indexMarkdownFile(file, content) {
+    indexMarkdownFile(file, content, targetIndex) {
         const lines = content.split('\n');
         let currentHeading = '';
+        let blockIndex = 0;
 
-        for (let i = 0; i < lines.length; i++) {
-            const line = lines[i];
+        for (const rawLine of lines) {
+            const trimmed = rawLine.trim();
+            if (!trimmed) continue;
 
-            // تشخیص هدینگ‌ها
-            const headingMatch = line.match(/^(#{1,6})\s+(.+)$/);
-            if (headingMatch) {
-                currentHeading = headingMatch[2].trim();
-            }
+            blockIndex++;
+            const headingMatch = trimmed.match(/^(#{1,6})\s+(.+)$/);
+            if (headingMatch) currentHeading = headingMatch[2].trim();
 
-            // ایندکس خطوط غیر خالی
-            if (line.trim().length > 0) {
-                this.index.push({
-                    content: line.trim(),
-                    heading: currentHeading,
-                    filePath: file.relativePath,
-                    fileName: file.name.replace(/\.(md|markdown)$/, ''),
-                    lineNumber: i + 1,
-                    type: 'markdown'
-                });
-            }
+            targetIndex.push({
+                content: trimmed,
+                heading: currentHeading,
+                filePath: file.relativePath,
+                fileName: file.name.replace(/\.(md|markdown)$/i, ''),
+                lineNumber: blockIndex,
+                type: 'markdown'
+            });
         }
     }
 
-    // ایندکس Jupyter Notebook
-    async indexJupyterNotebook(file, content) {
+    indexJupyterNotebook(file, content, targetIndex) {
         try {
             const notebook = JSON.parse(content);
+            const cells = Array.isArray(notebook.cells) ? notebook.cells : [];
 
-            if (notebook.cells && Array.isArray(notebook.cells)) {
-                for (let i = 0; i < notebook.cells.length; i++) {
-                    const cell = notebook.cells[i];
-                    const source = Array.isArray(cell.source) ? cell.source.join('') : cell.source;
+            cells.forEach((cell, i) => {
+                const source = Array.isArray(cell.source) ? cell.source.join('') : String(cell.source || '');
+                const trimmed = source.trim();
+                if (!trimmed) return;
 
-                    if (source.trim().length > 0) {
-                        this.index.push({
-                            content: source.trim(),
-                            heading: cell.cell_type === 'markdown' ? 'Markdown Cell' : 'Code Cell',
-                            filePath: file.relativePath,
-                            fileName: file.name.replace(/\.ipynb$/, ''),
-                            lineNumber: i + 1,
-                            type: 'jupyter'
-                        });
-                    }
-                }
-            }
+                targetIndex.push({
+                    content: trimmed,
+                    heading: cell.cell_type === 'markdown' ? 'Markdown Cell' : 'Code Cell',
+                    filePath: file.relativePath,
+                    fileName: file.name.replace(/\.ipynb$/i, ''),
+                    lineNumber: i + 1,
+                    type: 'jupyter'
+                });
+            });
         } catch (error) {
             console.error(`Error parsing Jupyter notebook: ${file.fullPath}`, error);
         }
     }
 
-    // جستجو در ایندکس
     async search(query, docsPath, limit = 20) {
-        if (!query || query.trim().length < 2) {
-            return [];
-        }
+        const searchTerm = String(query || '').toLowerCase().trim();
+        if (searchTerm.length < 2) return [];
 
-        const searchTerm = query.toLowerCase().trim();
         const index = await this.buildIndex(docsPath);
-
         const results = [];
-        const seenContent = new Set(); // جلوگیری از نتایج تکراری
+        const seen = new Set();
 
         for (const entry of index) {
-            const contentLower = entry.content.toLowerCase();
+            if (!entry.content.toLowerCase().includes(searchTerm)) continue;
 
-            if (contentLower.includes(searchTerm)) {
-                const key = `${entry.filePath}-${entry.content.substring(0, 50)}`;
+            const key = `${entry.filePath}-${entry.content.substring(0, 50)}`;
+            if (seen.has(key)) continue;
+            seen.add(key);
 
-                if (!seenContent.has(key)) {
-                    seenContent.add(key);
-
-                    results.push({
-                        ...entry,
-                        preview: this.generatePreview(entry.content, searchTerm),
-                        score: this.calculateScore(entry, searchTerm)
-                    });
-                }
-            }
+            results.push({
+                ...entry,
+                preview: this.generatePreview(entry.content, searchTerm),
+                score: this.calculateScore(entry, searchTerm)
+            });
         }
 
-        // مرتب‌سازی بر اساس امتیاز
-        results.sort((a, b) => b.score - a.score);
-
-        return results.slice(0, limit);
+        return results.sort((a, b) => b.score - a.score).slice(0, limit);
     }
 
-    // تولید پیش‌نمایش از متن
     generatePreview(content, searchTerm) {
-        const maxLength = 150;
-        const contentLower = content.toLowerCase();
-        const termIndex = contentLower.indexOf(searchTerm);
-
-        if (termIndex === -1) {
-            return content.substring(0, maxLength) + '...';
-        }
+        const termIndex = content.toLowerCase().indexOf(searchTerm);
+        if (termIndex === -1) return `${content.substring(0, 150)}...`;
 
         const start = Math.max(0, termIndex - 50);
         const end = Math.min(content.length, termIndex + searchTerm.length + 100);
+        const prefix = start > 0 ? '...' : '';
+        const suffix = end < content.length ? '...' : '';
 
-        let preview = '';
-        if (start > 0) preview += '...';
-        preview += content.substring(start, end);
-        if (end < content.length) preview += '...';
-
-        return preview;
+        return `${prefix}${content.substring(start, end)}${suffix}`;
     }
 
-    // محاسبه امتیاز نتیجه
     calculateScore(entry, searchTerm) {
-        let score = 0;
-        const contentLower = entry.content.toLowerCase();
+        const lower = entry.content.toLowerCase();
+        let score = Math.max(0, 10 - Math.floor(entry.content.length / 100));
 
-        // تطابق دقیق
-        if (contentLower === searchTerm) {
-            score += 100;
-        }
-
-        // شروع با عبارت جستجو
-        if (contentLower.startsWith(searchTerm)) {
-            score += 50;
-        }
-
-        // در عنوان
-        if (entry.fileName.toLowerCase().includes(searchTerm)) {
-            score += 30;
-        }
-
-        // در هدینگ
-        if (entry.heading && entry.heading.toLowerCase().includes(searchTerm)) {
-            score += 20;
-        }
-
-        // طول محتوا (کوتاه‌تر بهتر)
-        score += Math.max(0, 10 - Math.floor(entry.content.length / 100));
+        if (lower === searchTerm) score += 100;
+        if (lower.startsWith(searchTerm)) score += 50;
+        if (entry.fileName.toLowerCase().includes(searchTerm)) score += 30;
+        if (entry.heading && entry.heading.toLowerCase().includes(searchTerm)) score += 20;
 
         return score;
     }
 
-    // پاک کردن ایندکس
     clearIndex() {
         this.index = [];
         this.lastBuildTime = 0;
     }
 }
 
-// Singleton
 module.exports = new SearchEngine();

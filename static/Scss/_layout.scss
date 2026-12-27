@@ -14,29 +14,23 @@
 .sidebar {
     width: var(--sidebar-width);
     min-width: var(--sidebar-width);
-    background-color: transparent;
     position: sticky;
     top: var(--nav-height);
     height: calc(100vh - var(--nav-height));
     overflow-y: auto;
     z-index: $z-sidebar;
-    direction: rtl;
-    padding: 20px 10px;
+    padding: 20px 12px;
     border-left: 1px solid var(--border-color);
-    transition: all $transition-base;
     @extend %custom-scrollbar;
 
     @include mobile {
         position: fixed;
         top: var(--nav-height);
-        right: -60%;
-        width: 60%;
-        min-width: 250px;
-        background: var(--nav-bg);
-        @include backdrop-blur;
-        border-left: 1px solid var(--nav-border);
+        right: -100%;
+        width: 280px;
+        background: var(--content-bg);
+        border-left: 1px solid var(--border-color);
         z-index: $z-mobile-toc;
-        padding: 15px;
         transition: right $transition-base;
 
         &.mobile-open {
@@ -47,15 +41,11 @@
     @include tablet {
         position: fixed;
         top: var(--nav-height);
-        right: -60%;
-        width: 50%;
-        min-width: 280px;
-        max-width: 400px;
-        background: var(--nav-bg);
-        @include backdrop-blur;
-        border-left: 1px solid var(--nav-border);
+        right: -100%;
+        width: 290px;
+        background: var(--content-bg);
+        border-left: 1px solid var(--border-color);
         z-index: $z-mobile-toc;
-        padding: 15px;
         transition: right $transition-base;
 
         &.mobile-open {
@@ -66,36 +56,34 @@
 
 .nav-list {
     list-style: none;
-    background-color: transparent;
-    border-radius: $radius-lg;
-    padding: 12px;
-    transition: all $transition-base;
+    padding: 0;
+}
+
+.nav-folder-content .nav-list {
+    padding-right: 14px;
+    margin-top: 2px;
 }
 
 .nav-folder-header {
-    padding: 10px 14px;
+    padding: 7px 10px;
     cursor: pointer;
     display: flex;
     align-items: center;
     gap: 8px;
-    transition: all $transition-fast;
     border-radius: $radius-sm;
     color: var(--text-color);
-    font-size: 0.95rem;
-    background: transparent;
+    font-size: 0.88rem;
+    font-weight: 500;
+    transition: background-color $transition-fast;
 
     &:hover {
         background-color: var(--sidebar-hover);
     }
 
-    @include mobile {
-        font-size: 1.1rem;
-        padding: 12px 16px;
-    }
-
-    @include tablet {
-        font-size: 1.05rem;
-        padding: 11px 15px;
+    .chevron {
+        margin-right: auto;
+        font-size: 0.65rem;
+        color: var(--text-muted);
     }
 }
 
@@ -103,28 +91,17 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 10px 14px;
-    color: var(--text-color);
+    padding: 7px 10px;
+    margin: 2px 0;
+    color: var(--text-muted);
     text-decoration: none;
-    transition: all $transition-fast;
     border-radius: $radius-sm;
-    font-size: 0.95rem;
-    opacity: 0.7;
-    background: transparent;
+    font-size: 0.88rem;
+    transition: background-color $transition-fast, color $transition-fast;
 
     &:hover {
         background-color: var(--sidebar-hover);
-        opacity: 1;
-    }
-
-    @include mobile {
-        font-size: 1.1rem;
-        padding: 12px 16px;
-    }
-
-    @include tablet {
-        font-size: 1.05rem;
-        padding: 11px 15px;
+        color: var(--text-color);
     }
 }
 
@@ -132,39 +109,29 @@
     background-color: var(--active-bg);
     color: var(--active-text);
     font-weight: 600;
-    opacity: 1;
 }
 
 // ===== Main Content =====
 .main-content {
     flex: 1;
-    padding: 40px;
-    max-width: 100%;
-    direction: rtl;
+    padding: 36px 48px 64px;
     min-width: 0;
 
-    @include mobile {
-        padding: 20px;
+    @include tablet {
+        padding: 32px 32px 56px;
     }
 
-    @include tablet {
-        padding: 30px;
+    @include mobile {
+        padding: 20px 18px 64px;
     }
 }
 
 .document-content {
-    background: transparent;
-    padding: 20px 0;
-    max-width: 900px;
+    max-width: 760px;
     margin: 0 auto;
-
-    @include mobile {
-        padding: 10px 0;
-        max-width: 100%;
-    }
 }
 
-// ===== Table of Contents - Desktop =====
+// ===== Table of Contents (Desktop & Tablet) =====
 .toc-container {
     width: var(--toc-width);
     min-width: var(--toc-width);
@@ -172,152 +139,123 @@
     top: var(--nav-height);
     height: calc(100vh - var(--nav-height));
     overflow-y: auto;
-    direction: rtl;
-    padding: 25px 15px;
-    border-right: 1px solid var(--border-color);
-    background-color: transparent;
+    padding: 28px 16px;
     z-index: $z-sidebar;
     @extend %custom-scrollbar;
 
+    &.is-empty {
+        display: none;
+    }
+
     @include mobile {
-        display: none !important;
+        display: none;
     }
 }
 
 .toc-header {
-    font-size: 1.2rem;
-    font-weight: 700;
-    color: var(--text-color);
-    margin-bottom: 20px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    margin-bottom: 12px;
     padding: 0 10px;
-    opacity: 0.9;
-    letter-spacing: -0.5px;
 }
 
 .toc-list {
     list-style: none;
     padding: 0;
-    background: transparent;
+    border-right: 1px solid var(--border-color);
 }
 
 .toc-item {
-    margin: 3px 0;
+    margin: 2px 0;
 }
 
 .toc-link {
     display: block;
-    padding: 10px 14px;
-    color: var(--text-color);
+    padding: 5px 12px;
+    margin-right: -1px;
+    color: var(--text-muted);
     text-decoration: none;
-    font-size: 1.05rem;
-    transition: all $transition-base;
-    border-radius: $radius-sm;
-    border-right: 3px solid transparent;
-    cursor: pointer;
-    position: relative;
-    z-index: 101;
-    opacity: 0.75;
+    font-size: 0.84rem;
+    line-height: 1.5;
+    border-right: 2px solid transparent;
+    transition: color $transition-fast, border-color $transition-fast;
     word-wrap: break-word;
-    white-space: normal;
-    line-height: 1.6;
-    background: transparent;
 
     &:hover {
-        background-color: var(--sidebar-hover);
-        opacity: 1;
-        border-right-color: var(--accent-color);
+        color: var(--text-color);
     }
 
     &.active {
         color: var(--active-text);
         border-right-color: var(--accent-color);
-        background-color: var(--active-bg);
-        opacity: 1;
-        font-weight: 700;
+        font-weight: 600;
     }
 
     &.passed {
-        opacity: 0.5;
+        opacity: 0.65;
     }
 
     &.toc-h1 {
-        font-size: 1.1rem;
         font-weight: 600;
-        padding: 12px 14px;
     }
 
     &.toc-h2 {
-        padding-right: 28px;
-        font-size: 1rem;
+        padding-right: 20px;
     }
 
     &.toc-h3 {
-        padding-right: 44px;
-        font-size: 0.95rem;
-        opacity: 0.65;
+        padding-right: 30px;
+        font-size: 0.8rem;
     }
 }
 
-// ===== Mobile TOC =====
+// ===== Mobile TOC (Minimal Surface Style) =====
 .mobile-toc-button {
     display: none;
     position: fixed;
-    bottom: 25px;
-    right: 25px;
-    width: 48px;
-    height: 48px;
-    border-radius: 50%;
-    background: var(--accent-color);
-    color: white;
-    border: none;
+    bottom: 20px;
+    right: 20px;
+    width: 44px;
+    height: 44px;
+    border-radius: $radius-md;
+    background: var(--content-bg);
+    color: var(--text-color);
+    border: 1px solid var(--border-color);
     cursor: pointer;
-    font-size: 1.3rem;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+    box-shadow: 0 4px 14px var(--shadow-color);
     z-index: $z-mobile-toc-btn;
-    transition: all $transition-base;
     align-items: center;
     justify-content: center;
+    transition: background-color $transition-fast, border-color $transition-fast;
 
     &:hover {
-        transform: scale(1.1);
-        box-shadow: 0 6px 25px rgba(0, 0, 0, 0.4);
+        background: var(--surface-subtle);
+        border-color: var(--text-muted);
     }
 
-    @include mobile {
-        display: flex !important;
-        width: 55px;
-        height: 55px;
-        font-size: 1.5rem;
-        bottom: 20px;
-        right: 20px;
+    &.is-empty {
+        display: none !important;
     }
 }
 
 .mobile-toc {
     display: none;
     position: fixed;
-    bottom: 85px;
-    right: 25px;
-    width: 300px;
-    max-height: 400px;
+    bottom: 74px;
+    right: 20px;
+    width: min(300px, calc(100vw - 40px));
+    max-height: 60vh;
     background: var(--content-bg);
     border: 1px solid var(--border-color);
     border-radius: $radius-xl;
     z-index: $z-mobile-toc;
-    transform: translateY(20px);
-    opacity: 0;
-    pointer-events: none;
-    transition: all $transition-base;
-    box-shadow: 0 10px 40px var(--shadow-color);
+    box-shadow: 0 12px 32px var(--shadow-color);
     overflow: hidden;
 
     &.active {
-        transform: translateY(0);
-        opacity: 1;
-        pointer-events: auto;
-    }
-
-    @include mobile {
         display: block;
     }
 }
@@ -326,41 +264,38 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 12px 16px;
+    padding: 12px 14px;
     border-bottom: 1px solid var(--border-color);
-    font-size: 1.15rem;
-    font-weight: 700;
-    background: transparent;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text-color);
 
     button {
-        background: none;
-        border: none;
-        font-size: 1.1rem;
-        cursor: pointer;
-        color: var(--text-color);
+        @include icon-button(28px);
     }
 }
 
 .mobile-toc-content {
-    max-height: 320px;
+    max-height: calc(60vh - 48px);
     overflow-y: auto;
-    padding: 10px;
-    background: transparent;
+    padding: 8px;
 
     .toc-link {
-        font-size: 1.15rem;
-        padding: 12px 16px;
-        margin-bottom: 4px;
-        opacity: 0.85;
+        border-right: none;
+        border-radius: $radius-sm;
+        padding: 8px 10px;
+        margin-right: 0;
+
+        &.active {
+            background: var(--active-bg);
+        }
 
         &.toc-h2 {
-            font-size: 1.05rem;
-            padding-right: 32px;
+            padding-right: 20px;
         }
 
         &.toc-h3 {
-            font-size: 1rem;
-            padding-right: 48px;
+            padding-right: 32px;
         }
     }
 }
@@ -369,74 +304,21 @@
 .footer {
     width: 100%;
     max-width: var(--content-max-width);
-    margin: 0 auto;
-    padding: 15px 20px;
-    background-color: transparent;
-    border-top: 1px solid transparent;
-    direction: rtl;
-    transition: all 0.5s ease;
-
-    &:hover {
-        border-top-color: var(--border-color);
-
-        .footer-content {
-            opacity: 0.75;
-        }
-    }
-
-    @include mobile {
-        padding: 12px 15px;
-    }
+    margin: auto auto 0;
+    padding: 16px 20px;
+    border-top: 1px solid var(--border-color);
 }
 
 .footer-content {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 10px;
-    flex-wrap: wrap;
-    font-size: 0.85rem;
-    color: var(--text-color);
-    opacity: 0.35;
-    transition: all 0.5s ease;
-
-    @include mobile {
-        font-size: 0.8rem;
-        gap: 8px;
-    }
-}
-
-.footer-text,
-.footer-year {
-    transition: all $transition-base;
+    gap: 8px;
+    font-size: 0.8rem;
+    color: var(--text-muted);
 }
 
 .footer-author {
     font-weight: 600;
-    transition: all $transition-base;
-    position: relative;
-    cursor: default;
-
-    &:hover {
-        color: var(--accent-color);
-
-        &::after {
-            width: 100%;
-        }
-    }
-
-    &::after {
-        content: '';
-        position: absolute;
-        bottom: -2px;
-        right: 0;
-        width: 0;
-        height: 1px;
-        background-color: var(--accent-color);
-        transition: width $transition-base;
-    }
-}
-
-.footer-separator {
-    opacity: 0.3;
+    color: var(--text-color);
 }

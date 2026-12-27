@@ -1,6 +1,5 @@
 @use 'variables' as *;
 
-// ===== Top Navigation Bar =====
 .top-nav {
     position: sticky;
     top: 0;
@@ -11,7 +10,6 @@
     border-bottom: 1px solid var(--nav-border);
     z-index: $z-nav;
     transition: background-color $transition-base, border-color $transition-base;
-    box-shadow: 0 4px 30px rgba(0, 0, 0, 0.05);
 }
 
 .nav-inner {
@@ -22,26 +20,13 @@
     align-items: center;
     justify-content: space-between;
     padding: 0 20px;
-    gap: 15px;
+    gap: 12px;
 }
 
 .hamburger-menu {
+    @include icon-button;
     display: none;
-    flex-direction: column;
-    gap: 4px;
-    background: none;
-    border: none;
-    cursor: pointer;
-    padding: 10px;
     flex-shrink: 0;
-
-    span {
-        width: 22px;
-        height: 2px;
-        background: var(--text-color);
-        border-radius: 2px;
-        transition: all $transition-base;
-    }
 }
 
 .nav-logo {
@@ -49,45 +34,84 @@
     align-items: center;
     gap: 10px;
     min-width: 0;
-    direction: rtl;
     flex: 1;
+    color: var(--text-color);
 }
 
 .logo-text {
-    font-size: 1rem;
+    font-size: 0.95rem;
     font-weight: 600;
     color: var(--text-color);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    max-width: 500px;
 }
 
 .nav-actions {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 6px;
     flex-shrink: 0;
 }
 
-.search-button {
-    @include circle-button;
-    color: var(--text-color);
+.nav-divider {
+    width: 1px;
+    height: 18px;
+    background: var(--border-color);
+    margin: 0 4px;
+}
 
-    &:hover {
-        background: var(--sidebar-hover);
-        transform: scale(1.1);
+.dir-switcher {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    background: var(--surface-subtle);
+    padding: 3px;
+    border-radius: $radius-sm;
+    direction: ltr;
+
+    .direction-btn {
+        border: none;
+        background: transparent;
+        color: var(--text-muted);
+        font-family: inherit;
+        font-size: 0.72rem;
+        font-weight: 500;
+        padding: 4px 8px;
+        border-radius: 4px;
+        cursor: pointer;
+        transition: color $transition-fast, background-color $transition-fast;
+
+        &:hover {
+            color: var(--text-color);
+        }
+
+        &.active {
+            background: var(--content-bg);
+            color: var(--text-color);
+            font-weight: 600;
+        }
     }
 }
 
-.theme-toggle {
-    @include circle-button;
-    font-size: 1.1rem;
+.pdf-export-button {
+    @include icon-button;
+    width: auto;
+    padding: 0 10px;
+    gap: 6px;
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: 500;
 
-    &:hover {
-        background: var(--sidebar-hover);
-        transform: scale(1.1);
+    &.is-loading {
+        opacity: 0.5;
+        pointer-events: none;
     }
+}
+
+.search-button,
+.theme-toggle {
+    @include icon-button;
 }
 
 // ===== Search Modal =====
@@ -96,8 +120,9 @@
     inset: 0;
     z-index: $z-search-modal;
     display: none;
-    align-items: center;
+    align-items: flex-start;
     justify-content: center;
+    padding-top: 12vh;
 
     &.active {
         display: flex;
@@ -107,116 +132,72 @@
 .search-modal-overlay {
     position: absolute;
     inset: 0;
-    background: rgba(0, 0, 0, 0.5);
-    @include backdrop-blur(8px, 100%);
+    background: rgba(0, 0, 0, 0.45);
+    @include backdrop-blur(4px, 100%);
 }
 
 .search-modal-content {
     position: relative;
-    width: 90%;
-    max-width: 600px;
-    background: var(--nav-bg);
-    @include backdrop-blur;
-    border: 1px solid var(--nav-border);
-    border-radius: $radius-round;
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+    width: 92%;
+    max-width: 580px;
+    background: var(--content-bg);
+    border: 1px solid var(--border-color);
+    border-radius: $radius-xl;
+    box-shadow: 0 18px 50px var(--shadow-color);
     z-index: 1;
-    animation: modalIn $transition-base;
-
-    @include mobile {
-        width: 95%;
-        margin: 20px;
-        border-radius: $radius-xl;
-    }
-}
-
-@keyframes modalIn {
-    from {
-        opacity: 0;
-        transform: translateY(-20px) scale(0.95);
-    }
-
-    to {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-    }
+    overflow: hidden;
 }
 
 .search-modal-header {
-    padding: 20px;
-    border-bottom: 1px solid var(--nav-border);
-
-    @include mobile {
-        padding: 15px;
-    }
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border-color);
 }
 
 .search-input-wrapper {
-    position: relative;
     display: flex;
     align-items: center;
     gap: 10px;
 
     input {
         flex: 1;
-        padding: 12px;
+        padding: 8px 4px;
         background: transparent;
         border: none;
         color: var(--text-color);
-        font-size: 1.1rem;
+        font-size: 0.98rem;
         outline: none;
         font-family: inherit;
 
         &::placeholder {
-            color: var(--text-color);
-            opacity: 0.5;
-        }
-
-        @include mobile {
-            font-size: 1rem;
+            color: var(--text-muted);
         }
     }
 }
 
 .search-modal-icon {
-    width: 20px;
-    height: 20px;
-    flex-shrink: 0;
-    opacity: 0.5;
-    color: var(--text-color);
+    color: var(--text-muted);
 }
 
 .search-modal-close {
-    @include circle-button(30px);
-    color: var(--text-color);
-    flex-shrink: 0;
-
-    &:hover {
-        background: var(--sidebar-hover);
-        transform: rotate(90deg);
-    }
+    @include icon-button(30px);
 }
 
 .search-results {
-    max-height: 400px;
+    max-height: 380px;
     overflow-y: auto;
-    padding: 15px;
-
-    @include mobile {
-        max-height: 300px;
-    }
+    padding: 8px;
+    @extend %custom-scrollbar;
 }
 
 .search-result-item {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 12px;
-    padding: 12px;
+    padding: 10px 12px;
     border-radius: $radius-md;
     cursor: pointer;
-    transition: all $transition-base;
+    transition: background-color $transition-fast;
     color: var(--text-color);
-    text-decoration: none;
 
     &:hover {
         background: var(--sidebar-hover);
@@ -224,20 +205,16 @@
 }
 
 .search-result-icon {
-    width: 35px;
-    height: 35px;
+    width: 30px;
+    height: 30px;
     border-radius: $radius-sm;
-    background: var(--active-bg);
+    background: var(--surface-subtle);
+    color: var(--text-muted);
     display: flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-
-    .icon {
-        width: 18px;
-        height: 18px;
-        color: var(--active-text);
-    }
+    margin-top: 2px;
 }
 
 .search-result-info {
@@ -246,48 +223,47 @@
 }
 
 .search-result-title {
-    font-size: 0.95rem;
-    font-weight: 500;
+    font-size: 0.9rem;
+    font-weight: 600;
     margin-bottom: 2px;
 }
 
 .search-result-heading {
-    font-size: 0.85rem;
+    font-size: 0.8rem;
     color: var(--accent-color);
-    margin-bottom: 4px;
-    font-weight: 500;
+    margin-bottom: 3px;
 }
 
 .search-result-preview {
-    font-size: 0.85rem;
-    opacity: 0.7;
+    font-size: 0.82rem;
+    color: var(--text-muted);
     line-height: 1.5;
-    margin-bottom: 4px;
     word-wrap: break-word;
 }
 
-.search-result-path {
-    font-size: 0.75rem;
-    opacity: 0.5;
-    direction: ltr;
-    text-align: right;
-}
-
-.search-loading {
+.search-loading,
+.search-empty {
     text-align: center;
-    padding: 40px 20px;
-    color: var(--text-color);
-    opacity: 0.7;
+    padding: 36px 20px;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+
+    .icon {
+        width: 28px;
+        height: 28px;
+        margin-bottom: 10px;
+        opacity: 0.5;
+    }
 }
 
 .spinner {
-    width: 30px;
-    height: 30px;
-    border: 3px solid var(--border-color);
+    width: 24px;
+    height: 24px;
+    border: 2px solid var(--border-color);
     border-top-color: var(--accent-color);
     border-radius: 50%;
-    margin: 0 auto 15px;
-    animation: spin 0.8s linear infinite;
+    margin: 0 auto 12px;
+    animation: spin 0.7s linear infinite;
 }
 
 @keyframes spin {
@@ -296,33 +272,14 @@
     }
 }
 
-.search-empty {
-    text-align: center;
-    padding: 40px 20px;
-    color: var(--text-color);
-    opacity: 0.6;
-
-    .icon {
-        width: 40px;
-        height: 40px;
-        margin-bottom: 15px;
-        opacity: 0.4;
-    }
-}
-
-// ===== Overlay =====
 .overlay {
     display: none;
     position: fixed;
     inset: 0;
-    background: rgba(0, 0, 0, 0.5);
-    @include backdrop-blur(8px, 100%);
+    background: rgba(0, 0, 0, 0.4);
     z-index: $z-overlay;
-    opacity: 0;
-    transition: opacity $transition-base;
 
     &.active {
         display: block;
-        opacity: 1;
     }
 }

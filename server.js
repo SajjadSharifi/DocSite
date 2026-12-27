@@ -7,7 +7,14 @@ const fileStructureManager = require('./utils/fileStructure');
 const searchEngine = require('./utils/searchEngine');
 
 const app = express();
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
+
+const PATHS = {
+    docs: path.resolve(__dirname, 'docs'),
+    static: path.resolve(__dirname, 'static'),
+    docsImages: path.resolve(__dirname, 'docs', 'images'),
+    template: path.resolve(__dirname, 'static', 'template.html')
+};
 
 const CONFIG = {
     author: 'Sajjad Sharifi Panah',
@@ -15,242 +22,206 @@ const CONFIG = {
     footerText: 'Made By'
 };
 
-// Middleware
-app.use(express.json());
-app.use('/static', express.static(path.join(__dirname, 'static')));
+// ===== Pure Helpers =====
 
-// سرو تصاویر از پوشه docs
-app.use('/docs/images', express.static(path.join(__dirname, 'docs', 'images')));
+const normalizeSlashes = (filePath) => filePath.replace(/\\/g, '/');
 
-// Function to read and process template
-async function processTemplate(templatePath, variables) {
-    let template = await fsPromises.readFile(templatePath, 'utf-8');
+const encodeUrlPath = (filePath) =>
+    normalizeSlashes(filePath)
+        .split('/')
+        .map(encodeURIComponent)
+        .join('/');
 
-    Object.keys(variables).forEach(key => {
-        const regex = new RegExp(`{%${key}%}`, 'g');
-        template = template.replace(regex, variables[key]);
-    });
+const escapeHtml = (text) =>
+    String(text ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
 
-    return template;
+const getFileStats = (filePath) =>
+    fsPromises.stat(filePath).catch(() => null);
+
+const asyncRoute = (handler) => (req, res, next) =>
+    Promise.resolve(handler(req, res, next)).catch(next);
+
+function resolveSafeDocPath({ docsDir, requestedPath }) {
+    const resolvedPath = path.resolve(docsDir, requestedPath);
+    const relativePath = path.relative(docsDir, resolvedPath);
+    const isOutsideDocs = relativePath.startsWith('..') || path.isAbsolute(relativePath);
+
+    if (isOutsideDocs) return null;
+    return resolvedPath;
 }
 
-// Function to build navigation HTML
-function buildNavigation(structure, currentPath = '') {
-    let html = '<ul class="nav-list">';
-
-    for (const item of structure) {
-        if (item.type === 'directory') {
-            const isExpanded = currentPath.startsWith(item.path);
-            html += `
-                <li class="nav-item nav-folder ${isExpanded ? 'open' : ''}">
-                    <div class="nav-folder-header" onclick="toggleFolder(this)">
-                        <span class="folder-icon">📁</span>
-                        <span>${item.name}</span>
-                        <span class="chevron">${isExpanded ? '▼' : '▶'}</span>
-                    </div>
-                    <div class="nav-folder-content" style="${isExpanded ? 'display: block;' : 'display: none;'}">
-                        ${buildNavigation(item.children || [], currentPath)}
-                    </div>
-                </li>`;
-        } else {
-            const isActive = item.path === currentPath;
-            const displayName = item.name.replace(/\.(md|markdown|ipynb)$/, '');
-            const icon = item.fileType === 'jupyter' ? '📓' : '📄';
-            html += `
-                <li class="nav-item nav-file ${isActive ? 'active' : ''}">
-                    <a href="/docs/${item.path}" class="nav-link">
-                        <span class="file-icon">${icon}</span>
-                        <span>${displayName}</span>
-                    </a>
-                </li>`;
-        }
-    }
-
-    html += '</ul>';
-    return html;
+function selectProcessor(filePath) {
+    if (markdownProcessor.isMarkdownFile(filePath)) return markdownProcessor;
+    if (jupyterProcessor.isJupyterFile(filePath)) return jupyterProcessor;
+    return null;
 }
 
-// Redirect root to first available document
-app.get('/', async (req, res) => {
-    try {
-        const docsPath = path.join(__dirname, 'docs');
+async function renderTemplate({ templatePath, variables }) {
+    const rawTemplate = await fsPromises.readFile(templatePath, 'utf-8');
 
-        const docsCheck = await fileStructureManager.checkDocsDirectory(docsPath);
-        if (!docsCheck.exists) {
-            return res.status(404).send('No docs folder found. Please create a "docs" folder.');
-        }
+    return Object.entries(variables).reduce(
+        (html, [key, value]) => html.replaceAll(`{%${key}%}`, () => String(value ?? '')),
+        rawTemplate
+    );
+}
 
-        const structure = await fileStructureManager.getFileStructure(docsPath);
-        const firstDoc = fileStructureManager.findFirstDocument(structure);
+// ===== Navigation Rendering =====
 
-        if (firstDoc) {
-            res.redirect(`/docs/${firstDoc.path}`);
-        } else {
-            res.status(404).send('No documentation files found. Please add markdown or Jupyter notebook files to the docs folder.');
-        }
-    } catch (error) {
-        console.error('Error redirecting to first document:', error);
-        res.status(500).send('Internal server error');
-    }
-});
+function renderFolderNode({ item, currentPath }) {
+    const normalizedItemPath = normalizeSlashes(item.path);
+    const isExpanded = currentPath.startsWith(`${normalizedItemPath}/`);
+    const openClass = isExpanded ? 'open' : '';
+    const chevron = isExpanded ? '▼' : '▶';
+    const displayStyle = isExpanded ? 'block' : 'none';
+    const childrenHtml = renderNavList({ items: item.children || [], currentPath });
 
-// Handle /docs/ without specific file
-app.get('/docs/', async (req, res) => {
-    try {
-        const docsPath = path.join(__dirname, 'docs');
+    return `
+        <li class="nav-item nav-folder ${openClass}">
+            <div class="nav-folder-header">
+                <span class="folder-icon"><svg class="icon"><use href="#icon-folder"></use></svg></span>
+                <span>${escapeHtml(item.name)}</span>
+                <span class="chevron">${chevron}</span>
+            </div>
+            <div class="nav-folder-content" style="display: ${displayStyle};">
+                ${childrenHtml}
+            </div>
+        </li>`;
+}
 
-        const docsCheck = await fileStructureManager.checkDocsDirectory(docsPath);
-        if (!docsCheck.exists) {
-            return res.status(404).send('No docs folder found.');
-        }
+function renderFileNode({ item, currentPath }) {
+    const normalizedItemPath = normalizeSlashes(item.path);
+    const isActive = normalizedItemPath === currentPath;
+    const activeClass = isActive ? 'active' : '';
+    const displayName = item.name.replace(/\.(md|markdown|ipynb)$/i, '');
+    const iconId = item.fileType === 'jupyter' ? '#icon-jupyter' : '#icon-file';
 
-        const structure = await fileStructureManager.getFileStructure(docsPath);
-        const firstDoc = fileStructureManager.findFirstDocument(structure);
+    return `
+        <li class="nav-item nav-file ${activeClass}">
+            <a href="/docs/${encodeUrlPath(item.path)}" class="nav-link">
+                <span class="file-icon"><svg class="icon"><use href="${iconId}"></use></svg></span>
+                <span>${escapeHtml(displayName)}</span>
+            </a>
+        </li>`;
+}
 
-        if (firstDoc) {
-            res.redirect(`/docs/${firstDoc.path}`);
-        } else {
-            res.status(404).send('No documentation files found.');
-        }
-    } catch (error) {
-        console.error('Error handling /docs/ route:', error);
-        res.status(500).send('Internal server error');
-    }
-});
+function renderNavList({ items, currentPath }) {
+    const listItems = items
+        .map((item) =>
+            item.type === 'directory'
+                ? renderFolderNode({ item, currentPath })
+                : renderFileNode({ item, currentPath })
+        )
+        .join('');
 
+    return `<ul class="nav-list">${listItems}</ul>`;
+}
 
-// Main route to serve documentation
-app.get('/docs/*', async (req, res) => {
-    try {
-        const requestedPath = req.params[0];
-        const fullPath = path.join(__dirname, 'docs', requestedPath);
+// ===== Route Handlers =====
 
-        // Security check to prevent directory traversal
-        if (!fullPath.startsWith(path.join(__dirname, 'docs'))) {
-            return res.status(403).send('Access denied');
-        }
+async function redirectToFirstDocument(req, res) {
+    const docsCheck = await fileStructureManager.checkDocsDirectory(PATHS.docs);
+    if (!docsCheck.exists) return res.status(404).send('No docs folder found. Please create a "docs" folder.');
 
-        // اگر فایل تصویر است، مستقیماً سرو کن
-        const imageExtensions = ['.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp', '.bmp', '.ico'];
-        const fileExt = path.extname(fullPath).toLowerCase();
+    const structure = await fileStructureManager.getFileStructure(PATHS.docs);
+    const firstDoc = fileStructureManager.findFirstDocument(structure);
+    if (!firstDoc) return res.status(404).send('No documentation files found in the docs folder.');
 
-        if (imageExtensions.includes(fileExt)) {
-            try {
-                await fsPromises.access(fullPath);
-                return res.sendFile(fullPath);
-            } catch (error) {
-                return res.status(404).send('Image not found');
-            }
-        }
+    return res.redirect(`/docs/${encodeUrlPath(firstDoc.path)}`);
+}
 
-        // بررسی وجود فایل
-        try {
-            await fsPromises.access(fullPath);
-        } catch (error) {
-            return res.status(404).send('Document not found');
-        }
+async function serveDocument(req, res) {
+    const requestedPath = normalizeSlashes(req.params[0] || '');
+    const fullPath = resolveSafeDocPath({ docsDir: PATHS.docs, requestedPath });
+    if (!fullPath) return res.status(403).send('Access denied');
 
-        // اگر فایل markdown یا jupyter نیست، سرو کن
-        const isMarkdown = markdownProcessor.isMarkdownFile(fullPath);
-        const isJupyter = jupyterProcessor.isJupyterFile(fullPath);
+    const stats = await getFileStats(fullPath);
+    if (!stats || !stats.isFile()) return res.status(404).send('Document not found');
 
-        if (!isMarkdown && !isJupyter) {
-            return res.sendFile(fullPath);
-        }
+    const processor = selectProcessor(fullPath);
+    if (!processor) return res.sendFile(fullPath);
 
-        // پردازش مستندات
-        const processor = isMarkdown ? markdownProcessor : jupyterProcessor;
-        const processedDoc = await processor.processFile(fullPath);
+    const processedDoc = await processor.processFile(fullPath);
+    if (!processedDoc.success) return res.status(500).send(`Error processing document: ${processedDoc.error}`);
 
-        if (!processedDoc.success) {
-            return res.status(500).send(`Error processing document: ${processedDoc.error}`);
-        }
+    const structure = await fileStructureManager.getFileStructure(PATHS.docs);
+    const navigation = renderNavList({ items: structure, currentPath: requestedPath });
 
-        // Get file structure for navigation
-        const structure = await fileStructureManager.getFileStructure(path.join(__dirname, 'docs'));
-        const navigation = buildNavigation(structure, requestedPath);
-
-        // Process template
-        const variables = {
-            Title: processedDoc.title,
+    const renderedHtml = await renderTemplate({
+        templatePath: PATHS.template,
+        variables: {
+            Title: escapeHtml(processedDoc.title),
             Content: processedDoc.html,
             Navigation: navigation,
-            Year: new Date().getFullYear().toString(),
-            CurrentPath: requestedPath,
-            Author: CONFIG.author,
-            FooterText: CONFIG.footerText
-        };
-
-        const templatePath = path.join(__dirname, 'static', 'template.html');
-        const renderedHtml = await processTemplate(templatePath, variables);
-
-        res.send(renderedHtml);
-    } catch (error) {
-        console.error('Error serving documentation:', error);
-        res.status(500).send('Internal server error');
-    }
-});
-
-// API endpoint to get file structure
-app.get('/api/structure', async (req, res) => {
-    try {
-        const structure = await fileStructureManager.getFileStructure(path.join(__dirname, 'docs'));
-        res.json(structure);
-    } catch (error) {
-        console.error('Error getting file structure:', error);
-        res.status(500).json({ error: 'Internal server error' });
-    }
-});
-
-// API endpoint to get raw file content
-app.get('/api/raw/:path(*)', async (req, res) => {
-    try {
-        const requestedPath = req.params.path;
-        const fullPath = path.join(__dirname, 'docs', requestedPath);
-
-        if (!fullPath.startsWith(path.join(__dirname, 'docs'))) {
-            return res.status(403).json({ error: 'Access denied' });
+            Year: new Date().getFullYear(),
+            CurrentPath: escapeHtml(requestedPath),
+            Author: escapeHtml(CONFIG.author),
+            FooterText: escapeHtml(CONFIG.footerText)
         }
+    });
 
-        const content = await fsPromises.readFile(fullPath, 'utf-8');
-        res.json({ content });
-    } catch (error) {
-        console.error('Error reading raw file:', error);
-        res.status(404).json({ error: 'File not found' });
+    return res.send(renderedHtml);
+}
+
+async function getRawFile(req, res) {
+    const requestedPath = normalizeSlashes(req.params[0] || '');
+    const fullPath = resolveSafeDocPath({ docsDir: PATHS.docs, requestedPath });
+    if (!fullPath) return res.status(403).json({ error: 'Access denied' });
+
+    const stats = await getFileStats(fullPath);
+    if (!stats || !stats.isFile()) return res.status(404).json({ error: 'File not found' });
+
+    const content = await fsPromises.readFile(fullPath, 'utf-8');
+    return res.json({ content });
+}
+
+async function handleSearch(req, res) {
+    const query = String(req.query.q || '');
+    const results = await searchEngine.search(query, PATHS.docs);
+
+    return res.json({
+        success: true,
+        query,
+        results,
+        count: results.length
+    });
+}
+
+// ===== Middleware & Routes =====
+
+app.use(express.json());
+app.use('/static', express.static(PATHS.static));
+app.use('/docs/images', express.static(PATHS.docsImages));
+
+app.get(['/', '/docs', '/docs/'], asyncRoute(redirectToFirstDocument));
+app.get('/docs/*', asyncRoute(serveDocument));
+
+app.get('/api/structure', asyncRoute(async (req, res) => {
+    const structure = await fileStructureManager.getFileStructure(PATHS.docs);
+    res.json(structure);
+}));
+
+app.get('/api/raw/*', asyncRoute(getRawFile));
+app.get('/api/search', asyncRoute(handleSearch));
+
+// 404 & Centralized Error Handler
+app.use((req, res) => res.status(404).send('Page not found'));
+
+app.use((error, req, res, next) => {
+    console.error(`[${req.method} ${req.originalUrl}]`, error);
+
+    if (req.path.startsWith('/api/')) {
+        return res.status(500).json({ success: false, error: 'Internal server error' });
     }
+    return res.status(500).send('Internal server error');
 });
 
-// API endpoint for search
-app.get('/api/search', async (req, res) => {
-    try {
-        const query = req.query.q || '';
-        const docsPath = path.join(__dirname, 'docs');
-
-        const results = await searchEngine.search(query, docsPath);
-
-        res.json({
-            success: true,
-            query: query,
-            results: results,
-            count: results.length
-        });
-    } catch (error) {
-        console.error('Error searching:', error);
-        res.status(500).json({
-            success: false,
-            error: 'Internal server error'
-        });
-    }
-});
-
-// 404 handler
-app.use((req, res) => {
-    res.status(404).send('Page not found');
-});
-
-// Start server
 app.listen(PORT, () => {
     console.log(`Documentation server running at http://localhost:${PORT}`);
-    console.log(`Docs folder: ${path.join(__dirname, 'docs')}`);
-    console.log(`Press Ctrl+C to stop the server`);
+    console.log(`Docs folder: ${PATHS.docs}`);
+    console.log('Press Ctrl+C to stop the server');
 });

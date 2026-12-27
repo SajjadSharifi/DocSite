@@ -1,80 +1,59 @@
 class TocManager {
     constructor() {
         this.headings = [];
-        this.scrollTimeout = null;
         this.headingPositions = new Map();
+        this.scrollTimer = null;
         this.init();
     }
 
     init() {
-        this.collectHeadings();
-        if (this.headings.length > 0) {
-            this.buildDesktopToc();
-            this.buildMobileToc();
-            this.calculatePositions();
-            this.setupScrollSpy();
-        }
-    }
-
-    collectHeadings() {
         const content = document.querySelector('.document-content');
+        const tocContainer = document.getElementById('tocContainer');
+        const mobileTocButton = document.getElementById('mobileTocButton');
+
         if (!content) return;
 
         this.headings = Array.from(content.querySelectorAll('h1, h2, h3'));
 
+        if (this.headings.length === 0) {
+            if (tocContainer) tocContainer.classList.add('is-empty');
+            if (mobileTocButton) mobileTocButton.classList.add('is-empty');
+            return;
+        }
+
         this.headings.forEach((heading, index) => {
-            if (!heading.id) {
-                heading.id = `section-${index}`;
-            }
+            if (!heading.id) heading.id = `section-${index}`;
         });
+
+        this.buildDesktopToc(tocContainer);
+        this.buildMobileToc();
+        this.calculatePositions();
+        this.setupListeners();
+        this.handleScroll();
     }
 
-    calculatePositions() {
-        this.headingPositions.clear();
-
-        this.headings.forEach((heading) => {
-            const rect = heading.getBoundingClientRect();
-            const absoluteTop = rect.top + window.pageYOffset;
-
-            this.headingPositions.set(heading.id, absoluteTop);
-            heading.setAttribute('data-position', absoluteTop);
-        });
-    }
-
-    buildDesktopToc() {
-        const tocContainer = document.getElementById('tocContainer');
+    buildDesktopToc(tocContainer) {
         if (!tocContainer) return;
 
+        tocContainer.classList.remove('is-empty');
         tocContainer.innerHTML = '';
 
-        const tocHeader = document.createElement('div');
-        tocHeader.className = 'toc-header';
-        tocHeader.textContent = 'On This Page';
+        const header = document.createElement('div');
+        header.className = 'toc-header';
+        header.textContent = 'On This Page';
 
-        const tocList = document.createElement('ul');
-        tocList.className = 'toc-list';
+        const list = document.createElement('ul');
+        list.className = 'toc-list';
 
         this.headings.forEach((heading) => {
-            const tocItem = document.createElement('li');
-            tocItem.className = 'toc-item';
-
-            const tocLink = document.createElement('a');
-            tocLink.href = `#${heading.id}`;
-            tocLink.className = `toc-link toc-${heading.tagName.toLowerCase()}`;
-            tocLink.textContent = heading.textContent;
-            tocLink.setAttribute('data-heading-id', heading.id);
-
-            tocLink.addEventListener('click', (e) => {
-                e.preventDefault();
-                this.scrollToHeading(heading.id);
-            });
-
-            tocItem.appendChild(tocLink);
-            tocList.appendChild(tocItem);
+            const item = document.createElement('li');
+            item.className = 'toc-item';
+            item.appendChild(this.createTocLink(heading, false));
+            list.appendChild(item);
         });
 
-        tocContainer.appendChild(tocHeader);
-        tocContainer.appendChild(tocList);
+        tocContainer.appendChild(header);
+        tocContainer.appendChild(list);
     }
 
     buildMobileToc() {
@@ -84,99 +63,99 @@ class TocManager {
         mobileTocContent.innerHTML = '';
 
         this.headings.forEach((heading) => {
-            const mobileTocLink = document.createElement('a');
-            mobileTocLink.href = `#${heading.id}`;
-            mobileTocLink.className = `toc-link toc-${heading.tagName.toLowerCase()}`;
-            mobileTocLink.textContent = heading.textContent;
-            mobileTocLink.setAttribute('data-heading-id', heading.id);
+            mobileTocContent.appendChild(this.createTocLink(heading, true));
+        });
+    }
 
-            mobileTocLink.addEventListener('click', (e) => {
-                e.preventDefault();
-                this.scrollToHeading(heading.id);
+    createTocLink(heading, closeMobileOnClick) {
+        const link = document.createElement('a');
+        link.href = `#${heading.id}`;
+        link.className = `toc-link toc-${heading.tagName.toLowerCase()}`;
+        link.textContent = heading.textContent.trim();
+        link.setAttribute('data-heading-id', heading.id);
 
+        link.addEventListener('click', (e) => {
+            e.preventDefault();
+            this.scrollToHeading(heading.id);
+
+            if (closeMobileOnClick) {
                 const mobileToc = document.getElementById('mobileToc');
-                if (mobileToc) {
-                    mobileToc.classList.remove('active');
-                }
-            });
+                if (mobileToc) mobileToc.classList.remove('active');
+            }
+        });
 
-            mobileTocContent.appendChild(mobileTocLink);
+        return link;
+    }
+
+    calculatePositions() {
+        this.headingPositions.clear();
+
+        this.headings.forEach((heading) => {
+            const top = heading.getBoundingClientRect().top + window.scrollY;
+            this.headingPositions.set(heading.id, top);
         });
     }
 
     scrollToHeading(headingId) {
+        this.calculatePositions();
         const position = this.headingPositions.get(headingId);
+        if (position === undefined) return;
 
-        if (position !== undefined) {
-            window.scrollTo({
-                top: position - 80,
-                behavior: 'smooth'
-            });
-
-            this.updateActiveLinks(headingId);
-        }
+        window.scrollTo({ top: position - 76, behavior: 'smooth' });
+        this.updateActiveLinks(headingId);
     }
 
-    setupScrollSpy() {
+    setupListeners() {
         window.addEventListener('scroll', () => {
-            if (this.scrollTimeout) {
-                clearTimeout(this.scrollTimeout);
-            }
-
-            this.scrollTimeout = setTimeout(() => {
-                this.handleScroll();
-            }, 100);
+            clearTimeout(this.scrollTimer);
+            this.scrollTimer = setTimeout(() => this.handleScroll(), 60);
         }, { passive: true });
 
-        setTimeout(() => {
+        window.addEventListener('resize', () => {
             this.calculatePositions();
             this.handleScroll();
-        }, 1000);
+        });
 
-        setTimeout(() => {
+        window.addEventListener('load', () => {
             this.calculatePositions();
             this.handleScroll();
-        }, 2000);
+        });
+
+        if (window.MathJax?.startup?.promise) {
+            window.MathJax.startup.promise.then(() => {
+                this.calculatePositions();
+                this.handleScroll();
+            });
+        }
     }
 
     handleScroll() {
         if (this.headings.length === 0) return;
 
-        const scrollY = window.pageYOffset || document.documentElement.scrollTop;
-        let currentHeadingId = this.headings[0].id;
+        const scrollY = window.scrollY;
+        let activeId = this.headings[0].id;
 
-        for (let i = 0; i < this.headings.length; i++) {
-            const heading = this.headings[i];
+        for (const heading of this.headings) {
             const position = this.headingPositions.get(heading.id);
-
-            if (position !== undefined && position <= scrollY + 150) {
-                currentHeadingId = heading.id;
+            if (position !== undefined && position <= scrollY + 120) {
+                activeId = heading.id;
             }
         }
 
-        this.updateActiveLinks(currentHeadingId);
+        this.updateActiveLinks(activeId);
     }
 
     updateActiveLinks(activeId) {
-        const currentIndex = this.headings.findIndex(h => h.id === activeId);
+        const activeIndex = this.headings.findIndex((h) => h.id === activeId);
+        if (activeIndex === -1) return;
 
-        if (currentIndex === -1) return;
+        document.querySelectorAll('.toc-link').forEach((link) => {
+            const id = link.getAttribute('data-heading-id');
+            const index = this.headings.findIndex((h) => h.id === id);
+            if (index === -1) return;
 
-        const allLinks = document.querySelectorAll('.toc-link');
-
-        allLinks.forEach((link) => {
-            const linkHeadingId = link.getAttribute('data-heading-id');
-            const linkIndex = this.headings.findIndex(h => h.id === linkHeadingId);
-
-            if (linkIndex === -1) return;
-
-            link.classList.remove('active', 'passed');
-
-            if (linkIndex === currentIndex) {
-                link.classList.add('active');
-            } else if (linkIndex < currentIndex) {
-                link.classList.add('passed');
-            }
+            link.classList.toggle('active', index === activeIndex);
+            link.classList.toggle('passed', index < activeIndex);
         });
     }
 }

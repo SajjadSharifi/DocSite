@@ -1,430 +1,309 @@
 @use 'variables' as *;
 
-// ===== Code & Jupyter Cells =====
+// ===== Jupyter Cells =====
 .cell {
-    margin: 20px 0;
-    border: none;
-    border-radius: 0;
-    overflow: visible;
-    background: transparent;
+    margin: 18px 0;
     position: relative;
 }
 
 .cell-input {
     position: relative;
-    background: var(--code-bg);
-    padding: 18px;
-    border-radius: $radius-md;
 
     pre {
         margin: 0;
-        background: none;
-        padding: 0;
     }
-
-    code {
-        color: var(--code-text);
-        font-size: 0.95rem;
-        line-height: 1.7;
-
-        @include mobile {
-            font-size: 1rem;
-        }
-    }
-}
-
-.markdown-cell {
-    padding: 0;
-    background: transparent;
-    border: none;
 }
 
 .cell-outputs {
-    border-top: none;
-    background: transparent;
-    padding: 12px;
-    border-radius: 0 0 $radius-md $radius-md;
+    margin-top: 8px;
+    padding: 12px 14px;
+    background: var(--surface-subtle);
+    border-radius: $radius-md;
 }
 
 .output {
-    padding: 12px;
-    border-bottom: none;
-    background: var(--content-bg);
-    border-radius: $radius-sm;
     margin-bottom: 8px;
 
-    pre {
-        @include mobile {
-            font-size: 1rem;
-        }
+    &:last-child {
+        margin-bottom: 0;
     }
+
+    pre {
+        margin: 0;
+        padding: 10px 12px;
+        background: var(--content-bg);
+        color: var(--text-color);
+        border: 1px solid var(--border-color);
+        border-radius: $radius-sm;
+        font-size: 0.85rem;
+        overflow-x: auto;
+        direction: ltr;
+        text-align: left;
+    }
+}
+
+.error-output {
+    color: #dc2626;
+    font-family: $mono-stack;
+    font-size: 0.85rem;
 }
 
 // ===== Search Highlight =====
 .highlight-target {
-    animation: highlightFade 3s ease;
+    animation: highlightFade 2.5s ease;
     border-radius: $radius-sm;
 }
 
 @keyframes highlightFade {
     0% {
-        background-color: rgba(74, 144, 226, 0.3);
-        box-shadow: 0 0 20px rgba(74, 144, 226, 0.3);
+        background-color: var(--active-bg);
     }
 
     100% {
         background-color: transparent;
-        box-shadow: none;
     }
 }
 
-// ===== Text Content =====
+// ===== Document Typography =====
 .document-content {
 
     h1,
     h2,
     h3,
     h4 {
-        display: block;
-        height: auto;
-        visibility: visible;
-        opacity: 1;
-        position: relative;
         color: var(--text-color);
-        line-height: 1.4;
+        font-weight: 700;
+        line-height: 1.35;
+        letter-spacing: -0.015em;
     }
 
     h1 {
-        font-size: 2.5rem;
-        margin-bottom: 25px;
-        padding-bottom: 15px;
-        border-bottom: 2px solid var(--border-color);
+        font-size: 2rem;
+        margin-bottom: 24px;
+        padding-bottom: 14px;
+        border-bottom: 1px solid var(--border-color);
 
         @include mobile {
-            font-size: 2.2rem;
-        }
-
-        @include tablet {
-            font-size: 2.3rem;
+            font-size: 1.65rem;
         }
     }
 
     h2 {
-        font-size: 2rem;
-        margin: 40px 0 20px;
-        padding-bottom: 10px;
-        border-bottom: 1px solid var(--border-color);
+        font-size: 1.45rem;
+        margin: 40px 0 14px;
 
         @include mobile {
-            font-size: 1.8rem;
-        }
-
-        @include tablet {
-            font-size: 1.9rem;
+            font-size: 1.3rem;
         }
     }
 
     h3 {
-        font-size: 1.5rem;
-        margin: 30px 0 15px;
-
-        @include mobile {
-            font-size: 1.5rem;
-        }
-
-        @include tablet {
-            font-size: 1.5rem;
-        }
+        font-size: 1.18rem;
+        margin: 28px 0 10px;
     }
 
     h4 {
-        font-size: 1.2rem;
-        margin: 25px 0 12px;
-
-        @include mobile {
-            font-size: 1.2rem;
-        }
+        font-size: 1.02rem;
+        margin: 22px 0 8px;
     }
 
     p {
-        margin: 18px 0;
-        text-align: justify;
-        word-wrap: break-word;
+        margin: 14px 0;
         color: var(--text-color);
-        font-size: var(--content-font-size);
-        line-height: var(--content-line-height);
+        word-wrap: break-word;
+    }
 
-        @include mobile {
-            font-size: 1.15rem;
-            line-height: 2;
-        }
+    a {
+        color: var(--accent-color);
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        text-decoration-thickness: 1px;
 
-        @include tablet {
-            font-size: 1.15rem;
+        &:hover {
+            opacity: 0.8;
         }
+    }
+
+    ul,
+    ol {
+        margin: 14px 0;
+        padding-inline-start: 24px;
     }
 
     li {
-        margin: 10px 0;
-        font-size: var(--content-font-size);
-        line-height: var(--content-line-height);
+        margin: 6px 0;
+    }
 
-        @include mobile {
-            font-size: 1.15rem;
-            line-height: 2;
+    hr {
+        border: none;
+        border-top: 1px solid var(--border-color);
+        margin: 32px 0;
+    }
+
+    blockquote {
+        margin: 20px 0;
+        padding: 12px 16px;
+        background: var(--surface-subtle);
+        border-inline-start: 3px solid var(--accent-color);
+        border-radius: $radius-sm;
+        color: var(--text-muted);
+
+        p {
+            margin: 4px 0;
+            color: inherit;
         }
     }
 
-    // ===== Images =====
-    img,
-    .markdown-cell img {
+    // Inline code
+    :not(pre)>code {
+        font-family: $mono-stack;
+        font-size: 0.86em;
+        background: var(--surface-subtle);
+        color: var(--text-color);
+        padding: 2px 6px;
+        border-radius: 4px;
+        border: 1px solid var(--border-color);
+        direction: ltr;
+        unicode-bidi: isolate;
+    }
+
+    // Images
+    img {
         max-width: 100%;
         height: auto;
         display: block;
-        margin: 20px auto;
-        border-radius: $radius-sm;
-        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-        transition: all $transition-base;
-        max-height: 600px;
+        margin: 22px auto;
+        border-radius: $radius-md;
+        border: 1px solid var(--border-color);
+        max-height: 580px;
         object-fit: contain;
-
-        @include mobile {
-            max-height: 400px;
-            margin: 15px auto;
-        }
-
-        @include tablet {
-            max-height: 500px;
-        }
+        cursor: zoom-in;
     }
 
-    img:hover {
-        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
-        transform: scale(1.01);
+    // Tables
+    .table-wrapper {
+        width: 100%;
+        overflow-x: auto;
+        margin: 22px 0;
+        border: 1px solid var(--border-color);
+        border-radius: $radius-md;
     }
 
-    p img {
-        margin: 10px 0;
-    }
-
-    // ===== Tables =====
     table {
         width: 100%;
         border-collapse: collapse;
-        margin: 20px 0;
-        direction: rtl;
-        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
-        border-radius: $radius-sm;
-        overflow: hidden;
-        display: table;
-
-        @include mobile {
-            font-size: 0.85rem;
-        }
+        margin: 0;
+        font-size: 0.92rem;
     }
 
     th,
     td {
-        padding: 12px 15px;
-        text-align: right;
+        padding: 10px 14px;
+        text-align: start;
         border-bottom: 1px solid var(--border-color);
-
-        @include mobile {
-            padding: 8px 10px;
-        }
     }
 
     th {
-        background-color: var(--sidebar-bg);
-        font-weight: 700;
+        background-color: var(--surface-subtle);
+        font-weight: 600;
         color: var(--text-color);
-        font-size: 1rem;
-    }
-
-    td {
-        font-size: 0.95rem;
-        line-height: 1.6;
-    }
-
-    tr:hover {
-        background-color: var(--hover-bg);
-        transition: background-color $transition-fast;
     }
 
     tr:last-child td {
         border-bottom: none;
     }
 
-    td:first-child {
-        font-weight: 600;
-        color: var(--accent-color);
-        white-space: nowrap;
-
-        @include mobile {
-            white-space: normal;
-        }
-    }
-
-    td strong,
-    td b,
-    th strong,
-    th b {
-        color: #000000 !important;
-    }
-
-    [data-theme="dark"] & {
-
-        td strong,
-        td b,
-        th strong,
-        th b {
-            color: #ffffff !important;
-        }
-    }
-
-    // ===== Code Blocks =====
+    // Code Blocks
     pre {
         position: relative;
-        background-color: #1e1e2e;
-        border: 1px solid #333;
-        border-radius: $radius-lg;
-        padding: 20px;
+        background-color: var(--code-bg);
+        border: 1px solid var(--border-color);
+        border-radius: $radius-md;
+        padding: 16px 18px;
         margin: 20px 0;
         overflow-x: auto;
-        overflow-y: hidden;
         direction: ltr;
         text-align: left;
-        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
 
-        &::before {
-            content: attr(data-language);
-            position: absolute;
-            top: 10px;
-            left: 10px;
-            font-size: 0.75rem;
-            color: #666;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            font-family: $mono-stack;
-            opacity: 0.7;
+        &[data-language]:not([data-language=""]) {
+            padding-top: 34px;
+
+            &::before {
+                content: attr(data-language);
+                position: absolute;
+                top: 9px;
+                left: 14px;
+                font-size: 0.7rem;
+                color: #71717a;
+                text-transform: uppercase;
+                letter-spacing: 0.06em;
+                font-family: $mono-stack;
+            }
         }
 
         &:hover .copy-button {
             opacity: 1;
-            pointer-events: auto;
-        }
-
-        &::-webkit-scrollbar {
-            height: 8px;
-        }
-
-        &::-webkit-scrollbar-track {
-            background: #2a2a3e;
-            border-radius: 4px;
-        }
-
-        &::-webkit-scrollbar-thumb {
-            background: #4a4a5e;
-            border-radius: 4px;
-        }
-
-        &::-webkit-scrollbar-thumb:hover {
-            background: #5a5a6e;
         }
     }
 
     pre code {
         display: block;
-        background: none;
+        background: transparent;
         padding: 0;
-        color: #e1e1e6;
+        color: var(--code-text);
         font-family: $mono-stack;
-        font-size: 0.9rem;
-        line-height: 1.6;
+        font-size: 0.87rem;
+        line-height: 1.65;
         white-space: pre;
-        word-wrap: normal;
-        overflow-wrap: normal;
-    }
-}
-
-// Images inside outputs
-.output img,
-.output-image {
-    max-width: 100%;
-    height: auto;
-    display: block;
-    margin: 10px auto;
-    border-radius: 6px;
-    max-height: 600px;
-    object-fit: contain;
-}
-
-.output-html img {
-    max-width: 100%;
-    height: auto;
-    border-radius: 6px;
-}
-
-// Dark mode overrides
-[data-theme="dark"] {
-    .document-content pre {
-        background-color: #0d0d0d;
-        border-color: #333;
-        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
-
-        code {
-            color: #e1e1e6;
-        }
     }
 }
 
 // ===== Copy Button =====
 .copy-button {
     position: absolute;
-    top: 10px;
-    right: 10px;
-    width: 32px;
-    height: 32px;
-    background: rgba(255, 255, 255, 0.1);
-    color: #ccc;
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    padding: 0;
-    cursor: pointer;
+    top: 8px;
+    right: 8px;
+    width: 30px;
+    height: 30px;
+    background: rgba(255, 255, 255, 0.08);
+    color: #a1a1aa;
+    border: 1px solid rgba(255, 255, 255, 0.12);
     border-radius: $radius-sm;
-    font-size: 0.8rem;
+    cursor: pointer;
     opacity: 0;
-    transition: all $transition-base;
-    pointer-events: none;
     display: flex;
     align-items: center;
     justify-content: center;
-    z-index: 10;
-    font-family: inherit;
-    direction: ltr;
+    transition: opacity $transition-fast, color $transition-fast, background-color $transition-fast;
+    z-index: 5;
 
     &:hover {
-        background: rgba(255, 255, 255, 0.2);
-        border-color: rgba(255, 255, 255, 0.4);
-        color: #fff;
-        transform: scale(1.1);
+        background: rgba(255, 255, 255, 0.16);
+        color: #ffffff;
     }
 
-    .icon {
-        width: 16px;
-        height: 16px;
+    &.copied {
+        opacity: 1;
+        color: #2dd4bf;
+        border-color: rgba(45, 212, 191, 0.4);
+    }
+
+    @include mobile {
+        opacity: 0.85;
     }
 }
 
-// ===== Image Viewer (Fullscreen) =====
+// ===== Fullscreen Image Viewer =====
 .image-viewer {
     display: none;
     position: fixed;
     inset: 0;
-    background: rgba(0, 0, 0, 0.9);
+    background: rgba(0, 0, 0, 0.88);
     z-index: $z-image-viewer;
     align-items: center;
     justify-content: center;
     cursor: zoom-out;
+    padding: 20px;
 
     &.active {
         display: flex;
@@ -434,6 +313,6 @@
         max-width: 95%;
         max-height: 95%;
         object-fit: contain;
-        border-radius: $radius-sm;
+        border-radius: $radius-md;
     }
 }

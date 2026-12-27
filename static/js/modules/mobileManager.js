@@ -7,74 +7,46 @@ class MobileManager {
     }
 
     init() {
-        this.setupEventListeners();
-        this.handleResize();
+        const hamburger = document.querySelector('.hamburger-menu');
+        if (hamburger) hamburger.addEventListener('click', () => this.toggleSidebar());
+
+        if (this.overlay) this.overlay.addEventListener('click', () => this.closeAll());
+
+        const mobileTocBtn = document.getElementById('mobileTocButton');
+        if (mobileTocBtn) mobileTocBtn.addEventListener('click', () => this.toggleMobileToc());
+
+        const mobileTocClose = document.querySelector('.mobile-toc-header button');
+        if (mobileTocClose) mobileTocClose.addEventListener('click', () => this.closeMobileToc());
+
+        window.addEventListener('resize', () => {
+            if (window.innerWidth > 1230) this.closeAll();
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') this.closeAll();
+        });
     }
 
-    getDisplayMode() {
-        const width = window.innerWidth;
-
-        if (width <= 960) {
-            return 'mobile';
-        } else if (width <= 1230) {
-            return 'tablet';
-        } else {
-            return 'desktop';
-        }
-    }
-
-    toggleMobileSidebar() {
-        const mode = this.getDisplayMode();
-
-        if (mode === 'mobile' || mode === 'tablet') {
-            this.sidebar.classList.toggle('mobile-open');
-            this.overlay.classList.toggle('active');
-        }
-    }
-
-    closeMobileSidebar() {
-        this.sidebar.classList.remove('mobile-open');
-        this.overlay.classList.remove('active');
+    toggleSidebar() {
+        if (!this.sidebar || !this.overlay) return;
+        this.closeMobileToc();
+        this.sidebar.classList.toggle('mobile-open');
+        this.overlay.classList.toggle('active');
     }
 
     toggleMobileToc() {
-        const mode = this.getDisplayMode();
-
-        if (mode === 'mobile') {
-            this.mobileToc.classList.toggle('active');
-        }
+        if (!this.mobileToc) return;
+        this.mobileToc.classList.toggle('active');
     }
 
-    setupEventListeners() {
-        const hamburger = document.querySelector('.hamburger-menu');
-        if (hamburger) {
-            hamburger.addEventListener('click', () => this.toggleMobileSidebar());
-        }
-
-        if (this.overlay) {
-            this.overlay.addEventListener('click', () => this.closeMobileSidebar());
-        }
-
-        const mobileTocButton = document.getElementById('mobileTocButton');
-        if (mobileTocButton) {
-            mobileTocButton.addEventListener('click', () => this.toggleMobileToc());
-        }
-
-        const mobileTocClose = document.querySelector('.mobile-toc-header button');
-        if (mobileTocClose) {
-            mobileTocClose.addEventListener('click', () => this.toggleMobileToc());
-        }
-
-        window.addEventListener('resize', () => this.handleResize());
+    closeMobileToc() {
+        if (this.mobileToc) this.mobileToc.classList.remove('active');
     }
 
-    handleResize() {
-        const mode = this.getDisplayMode();
-
-        if (mode === 'desktop') {
-            this.closeMobileSidebar();
-            this.mobileToc.classList.remove('active');
-        }
+    closeAll() {
+        if (this.sidebar) this.sidebar.classList.remove('mobile-open');
+        if (this.overlay) this.overlay.classList.remove('active');
+        this.closeMobileToc();
     }
 }
 

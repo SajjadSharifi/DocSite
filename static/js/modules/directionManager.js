@@ -1,88 +1,49 @@
+const VALID_MODES = ['auto', 'rtl', 'ltr'];
+const RTL_CHAR_REGEX = /[\u0590-\u05FF\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+const LTR_CHAR_REGEX = /[A-Za-z]/;
+const TEXT_SELECTOR = 'p, h1, h2, h3, h4, h5, h6, li, blockquote, td, th, ul, ol, table, .cell-content';
+
 class DirectionManager {
     constructor() {
-        this.currentMode = 'default'; // 'default' | 'rtl' | 'ltr'
         this.storageKey = 'docs-direction-mode';
+        this.currentMode = this.loadPreference();
+        this.buttons = Array.from(document.querySelectorAll('.direction-btn'));
         this.init();
     }
 
     init() {
-        this.loadPreference();
-        this.buildToggleBar();
-        this.applyDirection();
+        this.buttons.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const mode = btn.getAttribute('data-mode');
+                this.setMode(mode);
+            });
+        });
 
-        // Re-apply after MathJax and dynamic content rendering
-        setTimeout(() => this.applyDirection(), 500);
-        setTimeout(() => this.applyDirection(), 1500);
+        this.updateActiveButtons();
+        this.applyDirection();
     }
 
     loadPreference() {
         const saved = localStorage.getItem(this.storageKey);
-        if (saved && ['default', 'rtl', 'ltr'].includes(saved)) {
-            this.currentMode = saved;
-        }
-    }
-
-    savePreference() {
-        localStorage.setItem(this.storageKey, this.currentMode);
-    }
-
-    buildToggleBar() {
-        const content = document.querySelector('.document-content');
-        if (!content) return;
-
-        // Remove existing bar if any
-        const existing = content.querySelector('.direction-toggle-bar');
-        if (existing) existing.remove();
-
-        const bar = document.createElement('div');
-        bar.className = 'direction-toggle-bar';
-        // Force LTR on the bar itself to prevent mirroring
-        bar.setAttribute('dir', 'ltr');
-        bar.innerHTML = `
-            <div class="direction-toggle-label">
-                <svg class="icon"><use href="#icon-type"></use></svg>
-                <span>Text Direction</span>
-            </div>
-            <div class="direction-toggle-buttons">
-                <button class="direction-btn" data-mode="rtl" title="Right-to-Left">
-                    <span>RTL</span>
-                </button>
-                <button class="direction-btn" data-mode="ltr" title="Left-to-Right">
-                    <span>LTR</span>
-                </button>
-                <button class="direction-btn" data-mode="default" title="Auto detect (like Obsidian)">
-                    <span>Auto</span>
-                </button>
-            </div>
-        `;
-
-        // Insert at the beginning of the content
-        content.insertBefore(bar, content.firstChild);
-
-        // Attach event listeners
-        bar.querySelectorAll('.direction-btn').forEach(btn => {
-            btn.addEventListener('click', () => {
-                this.setMode(btn.getAttribute('data-mode'));
-            });
-        });
-
-        // Update button states
-        this.updateActiveButton();
+        if (saved === 'default') return 'auto';
+        if (saved && VALID_MODES.includes(saved)) return saved;
+        return 'auto';
     }
 
     setMode(mode) {
-        if (!['default', 'rtl', 'ltr'].includes(mode)) return;
+        if (!VALID_MODES.includes(mode)) return;
 
         this.currentMode = mode;
-        this.savePreference();
-        this.updateActiveButton();
+        localStorage.setItem(this.storageKey, mode);
+        this.updateActiveButtons();
         this.applyDirection();
     }
 
-    updateActiveButton() {
-        document.querySelectorAll('.direction-btn').forEach(btn => {
+    updateActiveButtons() {
+        this.buttons.forEach((btn) => {
             const isActive = btn.getAttribute('data-mode') === this.currentMode;
             btn.classList.toggle('active', isActive);
+            btn.setAttribute('aria-pressed', String(isActive));
         });
     }
 
@@ -90,110 +51,51 @@ class DirectionManager {
         const content = document.querySelector('.document-content');
         if (!content) return;
 
-        if (this.currentMode === 'rtl') {
-            this.applyRTL(content);
-        } else if (this.currentMode === 'ltr') {
-            this.applyLTR(content);
-        } else {
-            this.applyAuto(content);
-        }
+        if (this.currentMode === 'rtl') return this.applyFixedDirection(content, 'rtl');
+        if (this.currentMode === 'ltr') return this.applyFixedDirection(content, 'ltr');
+        this.applyAutoDirection(content);
     }
 
-    // Force RTL on all text elements (skip the toggle bar and code blocks)
-    applyRTL(content) {
-        content.setAttribute('dir', 'rtl');
-        content.style.direction = 'rtl';
+    applyFixedDirection(content, dir) {
+        content.setAttribute('dir', dir);
+        content.style.direction = dir;
 
-        const elements = content.querySelectorAll(
-            'p, h1, h2, h3, h4, h5, h6, li, blockquote, td, th, .cell-content'
-        );
-
-        elements.forEach(el => {
-            // Skip elements inside the direction toggle bar
-            if (el.closest('.direction-toggle-bar')) return;
-            // Skip code elements
-            if (el.closest('pre') || el.closest('code')) return;
-
-            el.setAttribute('dir', 'rtl');
-            el.style.direction = 'rtl';
-            el.style.textAlign = 'right';
+        content.querySelectorAll(TEXT_SELECTOR).forEach((el) => {
+            if (this.shouldSkip(el)) return;
+            el.setAttribute('dir', dir);
+            el.style.direction = dir;
+            el.style.textAlign = '';
         });
     }
 
-    // Force LTR on all text elements (skip the toggle bar and code blocks)
-    applyLTR(content) {
-        content.setAttribute('dir', 'ltr');
-        content.style.direction = 'ltr';
+    applyAutoDirection(content) {
+        const docDir = this.detectDirection(content.textContent || '');
+        content.setAttribute('dir', docDir);
+        content.style.direction = docDir;
 
-        const elements = content.querySelectorAll(
-            'p, h1, h2, h3, h4, h5, h6, li, blockquote, td, th, .cell-content'
-        );
+        content.querySelectorAll(TEXT_SELECTOR).forEach((el) => {
+            if (this.shouldSkip(el)) return;
 
-        elements.forEach(el => {
-            // Skip elements inside the direction toggle bar
-            if (el.closest('.direction-toggle-bar')) return;
-            // Skip code elements
-            if (el.closest('pre') || el.closest('code')) return;
-
-            el.setAttribute('dir', 'ltr');
-            el.style.direction = 'ltr';
-            el.style.textAlign = 'left';
-        });
-    }
-
-    // Auto-detect direction per element (like Obsidian)
-    applyAuto(content) {
-        content.removeAttribute('dir');
-        content.style.direction = '';
-
-        const elements = content.querySelectorAll(
-            'p, h1, h2, h3, h4, h5, h6, li, blockquote, td, th, .cell-content'
-        );
-
-        elements.forEach(el => {
-            // Skip code elements and direction toggle bar
-            if (el.closest('pre') || el.closest('code')) return;
-            if (el.closest('.direction-toggle-bar')) return;
-
-            const text = el.textContent.trim();
+            const text = (el.textContent || '').trim();
             if (!text) return;
 
-            const direction = this.detectDirection(text);
-
-            el.setAttribute('dir', direction);
-            el.style.direction = direction;
-            el.style.textAlign = direction === 'rtl' ? 'right' : 'left';
+            const dir = this.detectDirection(text);
+            el.setAttribute('dir', dir);
+            el.style.direction = dir;
+            el.style.textAlign = '';
         });
     }
 
-    // Detect direction based on the first meaningful character
+    shouldSkip(el) {
+        return Boolean(el.closest('pre, code, mjx-container'));
+    }
+
     detectDirection(text) {
-        // Strip leading whitespace and invisible characters
-        const trimmed = text.replace(/^[\s\u200c\u200f\u200e"']+/, '');
-
-        if (!trimmed) return 'rtl';
-
-        const firstChar = trimmed.charAt(0);
-        const code = firstChar.charCodeAt(0);
-
-        // Persian / Arabic / Hebrew Unicode ranges
-        if (
-            (code >= 0x0600 && code <= 0x06FF) || // Arabic
-            (code >= 0x0750 && code <= 0x077F) || // Arabic Supplement
-            (code >= 0x08A0 && code <= 0x08FF) || // Arabic Extended-A
-            (code >= 0xFB50 && code <= 0xFDFF) || // Arabic Presentation Forms-A
-            (code >= 0xFE70 && code <= 0xFEFF) || // Arabic Presentation Forms-B
-            (code >= 0x0590 && code <= 0x05FF)    // Hebrew
-        ) {
-            return 'rtl';
+        for (const char of text) {
+            if (RTL_CHAR_REGEX.test(char)) return 'rtl';
+            if (LTR_CHAR_REGEX.test(char)) return 'ltr';
         }
-
-        // Latin letters and digits
-        if (/[a-zA-Z0-9]/.test(firstChar)) {
-            return 'ltr';
-        }
-
-        return 'rtl'; // Fallback
+        return 'rtl';
     }
 }
 

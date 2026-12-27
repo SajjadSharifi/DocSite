@@ -5,12 +5,19 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{%Title%}</title>
-    <link rel="stylesheet" href="/static/css/style.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
 
-    <!-- MathJax For Showing Mathmatic formila -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Vazirmatn:wght@400;500;600;700&display=swap"
+        rel="stylesheet">
+
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet"
+        href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/github-dark.min.css">
+
     <script>
-        MathJax = {
+        window.MathJax = {
             tex: {
                 inlineMath: [['$', '$'], ['\\(', '\\)']],
                 displayMath: [['$$', '$$'], ['\\[', '\\]']],
@@ -87,27 +94,27 @@
             <path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path>
             <polyline points="13 2 13 9 20 9"></polyline>
         </symbol>
-        <symbol id="icon-jupyter" viewBox="0 0 24 24" fill="currentColor">
+        <symbol id="icon-jupyter" viewBox="0 0 24 24" fill="currentColor" stroke="none">
             <path
                 d="M7.157 22.201c-1.147 0-2.079-.932-2.079-2.079s.932-2.079 2.079-2.079 2.079.932 2.079 2.079-.932 2.079-2.079 2.079zm5.497-2.783c-.571 0-1.035-.464-1.035-1.035s.464-1.035 1.035-1.035 1.035.464 1.035 1.035-.464 1.035-1.035 1.035zm5.499-2.576c-.754 0-1.365-.611-1.365-1.365s.611-1.365 1.365-1.365 1.365.611 1.365 1.365-.611 1.365-1.365 1.365zM7.142 17.96c-.696 0-1.261-.565-1.261-1.261s.565-1.261 1.261-1.261 1.261.565 1.261 1.261-.565 1.261-1.261 1.261zM12.627 15.9c-.901 0-1.632-.731-1.632-1.632s.731-1.632 1.632-1.632 1.632.731 1.632 1.632-.731 1.632-1.632 1.632z" />
         </symbol>
-        <symbol id="icon-logo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+        <symbol id="icon-logo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
             stroke-linecap="round" stroke-linejoin="round">
             <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
             <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
         </symbol>
-        <symbol id="icon-type" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+        <symbol id="icon-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
             stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="4 7 4 4 20 4 20 7"></polyline>
-            <line x1="9" y1="20" x2="15" y2="20"></line>
-            <line x1="12" y1="4" x2="12" y2="20"></line>
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
         </symbol>
     </svg>
 
     <!-- Top Navigation -->
     <nav class="top-nav">
         <div class="nav-inner">
-            <button class="hamburger-menu" title="منو">
+            <button class="hamburger-menu" type="button" title="منو" aria-label="منو">
                 <svg class="icon">
                     <use href="#icon-menu"></use>
                 </svg>
@@ -121,13 +128,28 @@
             </div>
 
             <div class="nav-actions">
-                <button class="search-button" id="searchButton" title="جستجو">
+                <div class="dir-switcher" dir="ltr" role="group" aria-label="Text direction">
+                    <button type="button" class="direction-btn" data-mode="auto" title="تشخیص خودکار">Auto</button>
+                    <button type="button" class="direction-btn" data-mode="rtl" title="راست‌چین">RTL</button>
+                    <button type="button" class="direction-btn" data-mode="ltr" title="چپ‌چین">LTR</button>
+                </div>
+
+                <span class="nav-divider" aria-hidden="true"></span>
+
+                <button type="button" class="pdf-export-button" id="exportPdfButton" title="خروجی PDF">
+                    <svg class="icon">
+                        <use href="#icon-download"></use>
+                    </svg>
+                    <span>PDF</span>
+                </button>
+
+                <button type="button" class="search-button" id="searchButton" title="جستجو (Ctrl+K)" aria-label="جستجو">
                     <svg class="icon">
                         <use href="#icon-search"></use>
                     </svg>
                 </button>
 
-                <button class="theme-toggle" title="تغییر تم">
+                <button type="button" class="theme-toggle" title="تغییر تم" aria-label="تغییر تم">
                     <svg class="icon theme-icon">
                         <use href="#icon-moon"></use>
                     </svg>
@@ -136,8 +158,8 @@
         </div>
     </nav>
 
-    <!-- Search Modal  -->
-    <div class="search-modal" id="searchModal">
+    <!-- Search Modal -->
+    <div class="search-modal" id="searchModal" role="dialog" aria-modal="true" aria-label="جستجو">
         <div class="search-modal-overlay"></div>
         <div class="search-modal-content">
             <div class="search-modal-header">
@@ -145,21 +167,19 @@
                     <svg class="icon search-modal-icon">
                         <use href="#icon-search"></use>
                     </svg>
-                    <input type="text" id="searchInput" placeholder="جستجو در مستندات...">
-                    <button class="search-modal-close" title="بستن">
+                    <input type="text" id="searchInput" placeholder="جستجو در مستندات..." autocomplete="off">
+                    <button type="button" class="search-modal-close" title="بستن" aria-label="بستن">
                         <svg class="icon">
                             <use href="#icon-close"></use>
                         </svg>
                     </button>
                 </div>
             </div>
-            <div class="search-results" id="searchResults">
-                <!-- Result Of Search Will be show here -->
-            </div>
+            <div class="search-results" id="searchResults"></div>
         </div>
     </div>
 
-    <!-- Overlay hamburger menu -->
+    <!-- Sidebar Overlay -->
     <div class="overlay" id="sidebarOverlay"></div>
 
     <div class="app-container">
@@ -175,22 +195,20 @@
             </article>
         </main>
 
-        <!-- TOC Container -->
-        <div class="toc-container" id="tocContainer"></div>
+        <aside class="toc-container" id="tocContainer" aria-label="On This Page"></aside>
     </div>
 
-    <!-- TOC botton For Mobile -->
-    <button class="mobile-toc-button" id="mobileTocButton" title="فهرست مطالب">
+    <!-- Mobile TOC -->
+    <button type="button" class="mobile-toc-button" id="mobileTocButton" title="فهرست مطالب" aria-label="فهرست مطالب">
         <svg class="icon">
             <use href="#icon-list"></use>
         </svg>
     </button>
 
-    <!-- TOC For Mobile -->
     <div class="mobile-toc" id="mobileToc">
         <div class="mobile-toc-header">
-            <span>On this Page</span>
-            <button title="Close">
+            <span>On This Page</span>
+            <button type="button" title="بستن" aria-label="بستن">
                 <svg class="icon">
                     <use href="#icon-close"></use>
                 </svg>
@@ -202,12 +220,12 @@
     <footer class="footer">
         <div class="footer-content">
             <span class="footer-text">{%FooterText%} <span class="footer-author">{%Author%}</span></span>
-            <span class="footer-separator">|</span>
+            <span class="footer-separator">·</span>
             <span class="footer-year">© {%Year%}</span>
         </div>
     </footer>
 
-    <!-- Load modules -->
+    <!-- Modules -->
     <script src="/static/js/modules/themeManager.js"></script>
     <script src="/static/js/modules/mobileManager.js"></script>
     <script src="/static/js/modules/searchManager.js"></script>
@@ -215,9 +233,9 @@
     <script src="/static/js/modules/codeCopyManager.js"></script>
     <script src="/static/js/modules/mathManager.js"></script>
     <script src="/static/js/modules/directionManager.js"></script>
+    <script src="/static/js/modules/pdfExportManager.js"></script>
     <script src="/static/js/modules/uiManager.js"></script>
     <script src="/static/js/main.js"></script>
 </body>
-
 
 </html>
