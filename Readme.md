@@ -1,137 +1,107 @@
 # DocSite
 
-An awesome and easy way to build your project's documentation using **Markdown** and **Jupyter Notebook**.
+A lightweight Node.js documentation server for **Markdown (`.md`)** and **Jupyter Notebook (`.ipynb`)** files, built with RTL/LTR support and print-ready PDF export.
 
-## Project Look
+## Screenshots
 
-**Light Mode**  
+**Light Mode**
 
-![Light Mode Screenshot](Readme_Images/screenshot-light.png)
+![Light Mode](Readme_Images/screenshot-light.png)
 
-**Dark Mode**  
+**Dark Mode**
 
-![Dark Mode Screenshot](Readme_Images/screenshot-dark.png)
-
-> **Note:** Place your screenshot images in `docs/images/` and update the paths above.
+![Dark Mode](Readme_Images/screenshot-dark.png)
 
 ## Features
 
-- Supports both Markdown (`.md`) and Jupyter Notebook (`.ipynb`) files
-- Clean, responsive design for desktop, tablet, and mobile
-- Dark and light theme toggle
-- Full-text search across all documents
-- RTL / LTR / Auto text direction
-- Local image support
-- Table of contents with scroll spy
-- Syntax highlighting and copy button for code blocks
+- Renders Markdown (`.md`, `.markdown`) and Jupyter Notebooks (`.ipynb`)
+- Full-text search across all documents (`Ctrl+K` / `Cmd+K`)
+- Auto, RTL, and LTR text direction switcher
+- Print-to-PDF export with a dedicated light print stylesheet
+- Light and dark theme support (follows system preference by default)
+- Table of contents with active heading tracking
+- Syntax highlighting with one-click code copy
+- MathJax formula rendering and local image support
+- Responsive layout for desktop, tablet, and mobile
 
-## Installation Guide
+## Quick Start
 
-1. **Install Node.js**  
-   Download and install from [https://nodejs.org](https://nodejs.org/en).
+Requires [Node.js](https://nodejs.org/).
 
-2. **Install dependencies**  
-   In the project root folder (where `package.json` is located), run:
-   ```bash
-   npm install
-   ```
+```bash
+npm install
+npm start
+```
 
-3. **Start the server**  
-   After installation completes, run:
-   ```bash
-   node server.js
-   ```
+Open `http://localhost:3000` in your browser.
 
-4. **Open in browser**  
-   You should see:
-   ```
-   Documentation server running at http://localhost:3000
-   ```
-   Copy `http://localhost:3000` and paste it into your browser. You'll see the Quick Guide right away. Enjoy!
+For development with auto-reload:
 
-## Adding Your Own Documents
+```bash
+npm run dev
+```
 
-- Place your `.md` or `.ipynb` files inside the `docs` folder.
-- You can organize them in subfolders, they'll appear as collapsible sections in the sidebar.
-- The first file will be your home page.
+## Adding Documents
 
-## Quick Guide
+- Drop your `.md` or `.ipynb` files into the `docs/` folder.
+- Subfolders automatically become collapsible sections in the sidebar.
+- The first file found alphabetically is used as the landing page.
+- Store local images in `docs/images/` (or alongside your documents).
 
-A full **Quick Guide** is included in the docs folder. It covers:
-- How to add images
-- Tips for writing documentation
+See `docs/Quick Guide.md` (and `Quick Guide (Persian).md`) for formatting and image examples.
 
----
-## Customization
+## Configuration
 
-you can customize the site by editing `server.js`. Look for the `CONFIG` object at the top:
+### Site Settings & Port
+
+Edit the `CONFIG` object at the top of `server.js`:
 
 ```javascript
 const CONFIG = {
     author: 'Your Name',
     siteName: 'Documentation',
-    footerText: 'Built with'
+    footerText: 'Made By'
 };
-
-const PORT = 3000;
-```
-### Change the Port
-
-Change `PORT` if port 3000 is already in use:
-
-```javascript
-const PORT = 8080;
 ```
 
-Then open `http://localhost:8080` instead.
-
-### Change the Site Title
-The site title comes from the first heading (`# Title`) of each Markdown file, so just edit your `.md` files.
-
-### Change Colors and Theme
-All colors are defined as **CSS variables** inside the `_variables.scss` file, located in the `scss/` directory. Open it and look for the `:root` section:
-
-```scss
-// scss/_variables.scss
-:root {
-    --accent-color: #4a90e2;   // Main accent color
-    --content-bg: #ffffff;      // Background color
-    --text-color: #333;         // Text color
-    // ... other variables
-}
-```
-
-Change these values to customize the appearance. The dark theme uses the same variables under the `[data-theme="dark"]` selector in the same file:
-
-```scss
-// scss/_variables.scss
-[data-theme="dark"] {
-    --accent-color: #6cb2eb;
-    --content-bg: #1a1a1a;
-    --text-color: #e1e1e6;
-    // ... other dark theme variables
-}
-```
-
-#### After Making Changes
-Since the project uses SCSS, you need to recompile the styles and then move the files that created to `static/css` folder in order to take effect. Run the following command from the project `root/static/Scss`:
+By default the server listens on port `3000`. You can override it with an environment variable:
 
 ```bash
-sass style.scss style.css --style=compressed
-```
-#### File Structure
-If you want to make more advanced changes, here is how the SCSS files are organized:
-
-```
-scss/
-├── style.scss              // Main entry point
-├── _variables.scss        // Colors, breakpoints, mixins  ← START HERE
-├── _base.scss              // Global resets and body styles
-├── _nav.scss               // Top navigation and search modal
-├── _layout.scss            // Sidebar, TOC, footer
-├── _content.scss           // Document content, code blocks, tables
-├── _direction-toggle.scss  // RTL/LTR direction switcher
-└── _responsive.scss        // Mobile and tablet overrides
+PORT=8080 npm start
 ```
 
-> **💡 Tip:** Because the SCSS files are modular, you only need to edit `_variables.scss` for most color/theme changes. The changes will automatically propagate to all other files via the `var(--...)` references.
+Page titles are extracted automatically from the first `# Heading` in each file (or fall back to the filename).
+
+### Styling & Theme
+
+Colors and layout tokens are defined as CSS variables in `static/Scss/_variables.scss`:
+
+```scss
+:root {
+    --content-bg: #faf9f6;
+    --text-color: #18181b;
+    --accent-color: #0f766e;
+}
+
+[data-theme="dark"] {
+    --content-bg: #111113;
+    --text-color: #ededef;
+    --accent-color: #2dd4bf;
+}
+```
+
+After editing any file in `static/Scss/`, rebuild the stylesheet:
+
+```bash
+npm run build:css
+```
+
+Or watch for changes while editing:
+
+```bash
+npm run watch:css
+```
+
+## Packaging / Portable Builds
+
+See [`build-ways/readme.md`](build-ways/readme.md) for instructions on bundling the app with `esbuild` or creating a standalone Windows portable folder.
